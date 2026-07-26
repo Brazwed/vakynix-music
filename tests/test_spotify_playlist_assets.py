@@ -117,13 +117,21 @@ class SpotifyPlaylistControllerTests(unittest.IsolatedAsyncioTestCase):
             ],
         }
 
-    def test_youtube_video_link_drops_its_auto_radio_parameters(self) -> None:
-        url = "https://www.youtube.com/watch?v=xAM51Ovpr9M&list=RDxAM51Ovpr9M&start_radio=1&pp=ygUHbWMgcG96ZaAHAQ%3D%3D"
+    def test_youtube_video_link_drops_clean_auto_radio_parameters(self) -> None:
+        url = "https://www.youtube.com/watch?v=78aBsqmXdk4&list=RD78aBsqmXdk4&start_radio=1"
+
+        normalized = ChildMusicController._normalize_url(url)
+
+        self.assertEqual("https://www.youtube.com/watch?v=78aBsqmXdk4", normalized)
+        self.assertFalse(ChildMusicController._is_playlist_url(normalized))
+
+    def test_youtube_video_link_drops_dirty_auto_radio_parameters(self) -> None:
+        url = "https://www.youtube.com/watch?v=78aBsqmXdk4&list=RD78aBsqmXdk4&start_radio=1&pp=ygUHbWMgcG96ZaAHAdIHCQmjCwGHKiGM7w%3D%3D"
 
         normalized = ChildMusicController._normalize_url(url)
 
         self.assertEqual(
-            "https://www.youtube.com/watch?v=xAM51Ovpr9M&pp=ygUHbWMgcG96ZaAHAQ%3D%3D",
+            "https://www.youtube.com/watch?v=78aBsqmXdk4&pp=ygUHbWMgcG96ZaAHAdIHCQmjCwGHKiGM7w%3D%3D",
             normalized,
         )
         self.assertFalse(ChildMusicController._is_playlist_url(normalized))
@@ -158,6 +166,12 @@ class SpotifyPlaylistControllerTests(unittest.IsolatedAsyncioTestCase):
             normalized,
         )
         self.assertTrue(ChildMusicController._is_playlist_url(normalized))
+
+    def test_youtube_album_playlist_remains_a_playlist(self) -> None:
+        url = "https://www.youtube.com/watch?v=abc123&list=OLAK5uy_example"
+
+        self.assertEqual(url, ChildMusicController._normalize_url(url))
+        self.assertTrue(ChildMusicController._is_playlist_url(url))
 
     def test_youtube_music_single_remains_a_single_video(self) -> None:
         url = "https://music.youtube.com/watch?v=IqTqtI7Y2fA&si=m3_59oQKYeBeUKVu"

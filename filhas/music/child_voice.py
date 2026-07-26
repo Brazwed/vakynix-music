@@ -192,9 +192,9 @@ class ChildMusicController:
             elif path.startswith("/shorts/"):
                 video_id = path.rsplit("/", 1)[-1]
             list_id = next((value for key, value in query if key == "list" and value), "")
-            # Keep explicit playlists and mixes. YouTube adds RD<video_id> to
-            # some single-video links; that is the auto-radio for this video.
-            if list_id.startswith("PL") or (list_id.startswith("RD") and list_id != f"RD{video_id}"):
+            # Keep every explicit playlist or mix. YouTube adds RD<video_id>
+            # to some single-video links; that is only auto-radio for the video.
+            if list_id and list_id != f"RD{video_id}":
                 return url
             query = [
                 (key, value)
