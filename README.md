@@ -16,7 +16,8 @@ cogs de moderacao, filtros, IA, painel ou configuracao original com segredos.
 ## Preparacao
 
 1. Crie um ambiente Python 3.11+ e instale `pip install -r requirements.txt`.
-2. Crie `.env` a partir de `.env.example` e preencha apenas os valores locais.
+2. Crie `.env` a partir de `.env.example`, preencha apenas os valores locais e
+   restrinja o acesso com `chmod 600 .env lavalink/.env`.
 3. Crie `data/music_children.json` a partir do exemplo e substitua o valor de
    `secret` por um segredo HMAC aleatorio, unico e com pelo menos 32 caracteres
    para cada filha. Configure os tokens das filhas no ambiente usando os nomes
@@ -52,11 +53,10 @@ usuario e servidor para reduzir spam.
 
 ## Spotify
 
-Faixas individuais do Spotify sao resolvidas pela mae e reproduzidas pelo
-Lavalink como buscas no YouTube. Albuns e playlists preservam essa ordem e
-adicionam no maximo 500 faixas por comando, configuravel por
-`MUSIC_SPOTIFY_PLAYLIST_MAX_TRACKS` (o teto e 500). A fila pode misturar
-faixas Spotify e YouTube normalmente.
+Faixas individuais e albuns do Spotify sao resolvidos pela mae e reproduzidos
+pelo Lavalink como buscas no YouTube. A API oficial do Spotify bloqueia o
+acesso a playlists publicas de terceiros neste fluxo, portanto playlists nao
+sao aceitas. A fila pode misturar faixas Spotify e YouTube normalmente.
 
 ## YouTube
 
