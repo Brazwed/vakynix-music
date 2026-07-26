@@ -19,6 +19,7 @@ class LavalinkAssetsTests(unittest.TestCase):
         self.assertIn("postgres-data:/var/lib/postgresql/data", compose)
         self.assertIn("POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password", compose)
         self.assertIn("image: deploy-yt-cipher:latest", compose)
+        self.assertIn("condition: service_started", compose)
         self.assertIn("127.0.0.1:2333:2333", compose)
         self.assertIn("127.0.0.1:8001:8001", compose)
         self.assertIn("youtube-plugin:1.18.1", config)
