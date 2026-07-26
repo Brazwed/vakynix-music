@@ -46,3 +46,11 @@ tabelas. Execute-o contra um banco destinado ao sistema de musica.
 Todos os comandos de musica sao publicos para membros do servidor. Os comandos
 continuam exigindo um canal de voz quando aplicavel e usam rate limits por
 usuario e servidor para reduzir spam.
+
+## Spotify
+
+Faixas individuais do Spotify sao resolvidas pela mae e reproduzidas pelo
+Lavalink como buscas no YouTube. Albuns e playlists preservam essa ordem e
+adicionam no maximo 500 faixas por comando, configuravel por
+`MUSIC_SPOTIFY_PLAYLIST_MAX_TRACKS` (o teto e 500). A fila pode misturar
+faixas Spotify e YouTube normalmente.
