@@ -13,13 +13,17 @@ from cogs.music._shared import (
     send_text,
     voice_channel_id,
 )
-from kernel.spotify_urls import is_spotify_url, is_valid_spotify_play_url
+from kernel.spotify_urls import is_spotify_playlist_url, is_spotify_url, is_valid_spotify_play_url
 from cogs.music.embeds import added_to_queue_embed, error_embed, playing_now_embed, playlist_now_embed, playlist_pending_embed, playlist_queued_embed
 from music.dispatcher import MusicDispatchError
 
 _SPOTIFY_INVALID_MSG = (
-    "URL do Spotify invalida. Use um link de faixa, album ou playlist "
-    "(open.spotify.com ou spotify:track/album/playlist)."
+    "URL do Spotify invalida. Use um link de faixa ou album "
+    "(open.spotify.com ou spotify:track/album)."
+)
+_SPOTIFY_PLAYLIST_UNSUPPORTED_MSG = (
+    "Playlists do Spotify nao sao suportadas. A API oficial bloqueia playlists "
+    "publicas de terceiros para este bot. Use uma faixa ou album do Spotify."
 )
 
 
@@ -49,6 +53,11 @@ class MusicPlay(commands.Cog):
             return await send_text(interaction, "Entre em um canal de voz primeiro.", ephemeral=True)
         if not allowed_by_rate_limit(self.bot, guild_id, user_id):
             return await send_text(interaction, "Rate limit de musica atingido. Tente novamente em instantes.")
+        if is_spotify_playlist_url(query):
+            return await send_music_embed(
+                interaction,
+                error_embed(interaction, message=_SPOTIFY_PLAYLIST_UNSUPPORTED_MSG),
+            )
         if is_spotify_url(query) and not is_valid_spotify_play_url(query):
             return await send_music_embed(
                 interaction,

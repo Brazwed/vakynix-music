@@ -53,6 +53,12 @@ def friendly_music_error(exc: Exception) -> str:
         return text
     if "lavalink nao encontrou faixa" in lowered:
         return "Nao foi possivel reproduzir esse item. O Lavalink nao encontrou a faixa."
+    if (
+        "link do spotify nao foi encontrado" in lowered
+        or "spotify limitou temporariamente" in lowered
+        or "spotify demorou para responder" in lowered
+    ):
+        return text
     if "spotify" in lowered:
         return "Nao foi possivel resolver esse link do Spotify. Verifique o link e tente novamente."
     return "Ocorreu um erro ao processar sua solicitacao. Tente novamente em instantes."

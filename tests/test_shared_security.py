@@ -23,6 +23,7 @@ from kernel.child_config import (
 )
 from kernel.protocol import Cmd, PlayCmd, PlaylistAddCmd, sign_cmd, sign_payload, verify_hmac
 from music.rate_limit import SlidingWindowLimiter
+from kernel.spotify_urls import is_spotify_playlist_url
 
 schema_spec = spec_from_file_location(
     "music_schema",
@@ -37,6 +38,11 @@ SCHEMA_SQL = schema_module.SCHEMA_SQL
 
 
 class SharedSecurityTests(unittest.TestCase):
+    def test_spotify_playlist_urls_are_identified(self) -> None:
+        self.assertTrue(is_spotify_playlist_url("https://open.spotify.com/playlist/6DErKyoWXv4voSq0MAKgFu"))
+        self.assertTrue(is_spotify_playlist_url("spotify:playlist:6DErKyoWXv4voSq0MAKgFu"))
+        self.assertFalse(is_spotify_playlist_url("https://open.spotify.com/album/6DErKyoWXv4voSq0MAKgFu"))
+
     def test_hmac_covers_track_url_and_metadata(self) -> None:
         command = PlayCmd(
             cmd_id="command-id",
