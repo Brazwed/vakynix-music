@@ -1,6 +1,7 @@
 .env
 filhas/.env
 lavalink/.env
+lavalink/.secrets/
 data/music_children.json
 logs/
 __pycache__/

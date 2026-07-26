@@ -13,9 +13,11 @@ class LavalinkAssetsTests(unittest.TestCase):
         config = (LAVALINK / "application.yml").read_text(encoding="utf-8")
 
         self.assertTrue((LAVALINK / ".env.example").is_file())
+        self.assertIn("container_name: vakynix-postgree-music", compose)
         self.assertIn("postgres:16-alpine", compose)
         self.assertIn("127.0.0.1:5433:5432", compose)
         self.assertIn("postgres-data:/var/lib/postgresql/data", compose)
+        self.assertIn("POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password", compose)
         self.assertIn("127.0.0.1:2333:2333", compose)
         self.assertIn("127.0.0.1:8001:8001", compose)
         self.assertIn("youtube-plugin:1.18.1", config)

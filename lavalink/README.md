@@ -14,11 +14,13 @@ for `FILHO_LAVALINK_PASSWORD` and `LAVALINK_PASSWORD`.
 ## Setup
 
 1. Create `lavalink/.env` from `.env.example` with unique random passwords.
-2. Configure the root `DATABASE_URL` with the PostgreSQL password and local port
+2. Generate `lavalink/.secrets/postgres_password` on the deployment host with
+   mode `600`. Docker mounts it only into PostgreSQL; do not version or share it.
+3. Configure the root `DATABASE_URL` with that PostgreSQL password and local port
    `5433`, then set the matching `FILHO_LAVALINK_PASSWORD` in that same root
    `.env` used by each child.
-3. Start the stack from this directory with `docker compose --env-file .env up -d`.
-4. Start the mother, then each child worker.
+4. Start the stack from this directory with `docker compose --env-file .env up -d`.
+5. Start the mother, then each child worker.
 
 No JAR or plugin binary is copied from the original project. The official Docker
 image provides Lavalink, and `application.yml` resolves the plugins from Maven.

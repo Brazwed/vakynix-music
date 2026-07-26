@@ -1,18 +1,20 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: bot-mae-filhas-postgres
+    container_name: vakynix-postgree-music
     restart: unless-stopped
     mem_limit: 512m
     cpus: "1.0"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-vakynix_music}
       POSTGRES_USER: ${POSTGRES_USER:-vakynix_music}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    secrets:
+      - postgres_password
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
@@ -70,3 +72,7 @@ volumes:
   postgres-data:
   lavalink-logs:
   lavalink-plugins:
+
+secrets:
+  postgres_password:
+    file: ./.secrets/postgres_password
