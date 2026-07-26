@@ -23,7 +23,8 @@ for `FILHO_LAVALINK_PASSWORD` and `LAVALINK_PASSWORD`.
 3. After completing YouTube OAuth, store its refresh token in
    `lavalink/.secrets/youtube-oauth.yml` using the `plugins.youtube.oauth.refreshToken`
    YAML path. This local file is loaded as optional Spring configuration and is
-   ignored by Git.
+   ignored by Git. It must be readable by the Lavalink container user (UID 322)
+   with mode `600`.
 4. Configure the root `DATABASE_URL` with that PostgreSQL password and local port
    `5433`, then set the matching `FILHO_LAVALINK_PASSWORD` in that same root
    `.env` used by each child.
