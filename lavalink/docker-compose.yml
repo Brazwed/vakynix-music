@@ -33,8 +33,10 @@ services:
     environment:
       LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:?LAVALINK_PASSWORD must be set in .env}
       YT_CIPHER_PASSWORD: ${YT_CIPHER_PASSWORD:?YT_CIPHER_PASSWORD must be set in .env}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/opt/Lavalink/youtube-oauth.yml
     volumes:
       - ./application.yml:/opt/Lavalink/application.yml:ro
+      - ./.secrets/youtube-oauth.yml:/opt/Lavalink/youtube-oauth.yml:ro
       - lavalink-logs:/opt/Lavalink/logs
       - lavalink-plugins:/opt/Lavalink/plugins
     depends_on:
