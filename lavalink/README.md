@@ -1,7 +1,8 @@
 # Lavalink Runtime
 
-This directory runs the audio services required by `filhas/main.py`:
+This directory runs the isolated runtime required by the music bots:
 
+- PostgreSQL 16 on `127.0.0.1:5433`
 - Lavalink 4 on `127.0.0.1:2333`
 - yt-cipher on `127.0.0.1:8001`
 - YouTube Source plugin downloaded by Lavalink at startup
@@ -13,7 +14,9 @@ for `FILHO_LAVALINK_PASSWORD` and `LAVALINK_PASSWORD`.
 ## Setup
 
 1. Create `lavalink/.env` from `.env.example` with unique random passwords.
-2. Set the matching `FILHO_LAVALINK_PASSWORD` in the root `.env` used by each child.
+2. Configure the root `DATABASE_URL` with the PostgreSQL password and local port
+   `5433`, then set the matching `FILHO_LAVALINK_PASSWORD` in that same root
+   `.env` used by each child.
 3. Start the stack from this directory with `docker compose --env-file .env up -d`.
 4. Start the mother, then each child worker.
 

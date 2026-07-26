@@ -1,4 +1,25 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bot-mae-filhas-postgres
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "1.0"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vakynix_music}
+      POSTGRES_USER: ${POSTGRES_USER:-vakynix_music}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4-alpine
     container_name: bot-mae-filhas-lavalink
@@ -46,5 +67,6 @@ services:
       start_period: 15s
 
 volumes:
+  postgres-data:
   lavalink-logs:
   lavalink-plugins:
