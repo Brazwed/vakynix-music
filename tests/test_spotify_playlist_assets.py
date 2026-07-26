@@ -6,6 +6,7 @@ import types
 import unittest
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -183,6 +184,38 @@ class SpotifyPlaylistControllerTests(unittest.IsolatedAsyncioTestCase):
             normalized,
         )
         self.assertFalse(ChildMusicController._is_playlist_url(normalized))
+
+    def test_voice_participants_use_controller_cache(self) -> None:
+        controller, _lavalink = self.make_controller()
+        controller._active_guilds.add(1)
+        guild = SimpleNamespace(id=1)
+        channel = SimpleNamespace(
+            id=2,
+            guild=guild,
+            members=[
+                SimpleNamespace(id=10, bot=False),
+                SimpleNamespace(id=20, bot=True),
+            ],
+        )
+
+        self.assertTrue(controller._cache_voice_channel_members(1, channel))
+        humans, bots, unknown, seen = controller._voice_state_participants(guild, 2)
+
+        self.assertEqual({10}, humans)
+        self.assertEqual({20}, bots)
+        self.assertEqual(set(), unknown)
+        self.assertTrue(seen)
+
+        controller._update_voice_participant(
+            SimpleNamespace(id=10, bot=False),
+            SimpleNamespace(channel=channel),
+            SimpleNamespace(channel=None),
+        )
+        humans, bots, unknown, seen = controller._voice_state_participants(guild, 2)
+        self.assertEqual(set(), humans)
+        self.assertEqual({20}, bots)
+        self.assertEqual(set(), unknown)
+        self.assertTrue(seen)
 
     async def test_idle_guild_starts_first_track_and_persists_once(self) -> None:
         controller, lavalink = self.make_controller()
