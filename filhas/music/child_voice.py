@@ -151,6 +151,7 @@ class ChildMusicController:
 
         self._active_guilds: set[int] = set()
         self._channel_map: dict[int, int] = {}
+        self._voice_participants: dict[int, dict[int, dict[int, bool]]] = {}
         self._presence_key: tuple[str, int, bool] | None = None
         self._queue_max_size_cached: int | None = None
         self._track_max_duration_ms_cached: int | None = None
@@ -307,6 +308,7 @@ class ChildMusicController:
         self._protocols.pop(gid, None)
         self._active_guilds.discard(gid)
         self._channel_map.pop(gid, None)
+        self._voice_participants.pop(gid, None)
         self._clear_current_track(gid)
         if clear_queue:
             self._queues.pop(gid, None)
@@ -514,62 +516,56 @@ class ChildMusicController:
         ttl = self._voice_transition_grace_seconds() if seconds is None else int(seconds)
         self._grace_until[int(guild_id)] = time.monotonic() + max(ttl, 0)
 
-    @staticmethod
-    def _get_guild_voice_states(guild: Any) -> Any:
-        states = getattr(guild, "voice_states", None)
-        if states is not None:
-            return states
-        return getattr(guild, "_voice_states", None)
+    def _cache_voice_channel_members(self, guild_id: int, channel: Any) -> bool:
+        channel_id = getattr(channel, "id", None)
+        members = getattr(channel, "members", None)
+        if channel_id is None or members is None:
+            return False
+        participants: dict[int, bool] = {}
+        for member in members:
+            member_id = getattr(member, "id", None)
+            try:
+                participants[int(member_id)] = bool(getattr(member, "bot", False))
+            except (TypeError, ValueError):
+                continue
+        self._voice_participants.setdefault(int(guild_id), {})[int(channel_id)] = participants
+        return True
+
+    def _update_voice_participant(self, member: Any, before: Any, after: Any) -> None:
+        member_id = getattr(member, "id", None)
+        try:
+            member_id = int(member_id)
+        except (TypeError, ValueError):
+            return
+        for channel, joined in ((getattr(before, "channel", None), False), (getattr(after, "channel", None), True)):
+            guild_id = getattr(getattr(channel, "guild", None), "id", None)
+            channel_id = getattr(channel, "id", None)
+            if guild_id is None or channel_id is None or int(guild_id) not in self._active_guilds:
+                continue
+            participants = self._voice_participants.setdefault(int(guild_id), {}).setdefault(int(channel_id), {})
+            if joined:
+                participants[member_id] = bool(getattr(member, "bot", False))
+            else:
+                participants.pop(member_id, None)
 
     def _voice_state_participants(self, guild: Any, channel_id: int) -> tuple[set[int], set[int], set[int], bool]:
-        states = self._get_guild_voice_states(guild)
-        if not states:
+        guild_id = getattr(guild, "id", None)
+        try:
+            participants = self._voice_participants.get(int(guild_id), {}).get(int(channel_id))
+        except (TypeError, ValueError):
+            participants = None
+        if participants is None:
             return set(), set(), set(), False
-
-        if isinstance(states, dict):
-            items = states.items()
-        else:
-            items = enumerate(states)
 
         humans: set[int] = set()
         bots: set[int] = set()
-        unknown: set[int] = set()
-        observed_voice_state = False
-        self_id = getattr(getattr(self.bot, "user", None), "id", None)
-        get_member = getattr(guild, "get_member", None)
-
-        for key, state in items:
-            state_channel = getattr(state, "channel", None)
-            state_channel_id = getattr(state_channel, "id", None) or getattr(state, "channel_id", None)
-            try:
-                if state_channel_id is None or int(state_channel_id) != int(channel_id):
-                    continue
-            except (TypeError, ValueError):
-                continue
-            observed_voice_state = True
-
-            member = getattr(state, "member", None)
-            member_id = getattr(member, "id", None)
-            if member_id is None:
-                member_id = getattr(key, "id", key)
-            try:
-                member_id_int = int(member_id)
-            except (TypeError, ValueError):
-                continue
-
-            if self_id is not None and member_id_int == int(self_id):
-                bots.add(member_id_int)
-                continue
-            if member is None and callable(get_member):
-                member = get_member(member_id_int)
-            if member is None:
-                unknown.add(member_id_int)
-            elif getattr(member, "bot", False):
-                bots.add(member_id_int)
+        for member_id, is_bot in participants.items():
+            if is_bot:
+                bots.add(member_id)
             else:
-                humans.add(member_id_int)
+                humans.add(member_id)
 
-        return humans, bots, unknown, observed_voice_state
+        return humans, bots, set(), True
 
     async def _count_real_humans(self, guild_id: int) -> int:
         ch_id = self._channel_map.get(guild_id)
@@ -581,10 +577,9 @@ class ChildMusicController:
                 ch = await self.bot.fetch_channel(int(ch_id))
             guild = getattr(ch, "guild", None)
             if guild is not None:
-                vs = self._get_guild_voice_states(guild)
-                logger.debug(f"[guild={guild_id}] _count_real_humans: voice_states type={type(vs).__name__} len={len(vs) if vs else 0}")
+                cached = self._cache_voice_channel_members(guild_id, ch)
                 humans, _bots, unknown, seen_voice_states = self._voice_state_participants(guild, int(ch_id))
-                logger.debug(f"[guild={guild_id}] _count_real_humans: humans={humans} bots={_bots} unknown={unknown} seen_vs={seen_voice_states} ch_id={ch_id}")
+                logger.debug(f"[guild={guild_id}] _count_real_humans: cached={cached} humans={humans} bots={_bots} unknown={unknown} seen={seen_voice_states} ch_id={ch_id}")
                 if humans or unknown:
                     return len(humans) + len(unknown)
                 if seen_voice_states:
@@ -596,7 +591,8 @@ class ChildMusicController:
             if not members:
                 return -1
             return sum(1 for m in members if not getattr(m, "bot", False))
-        except Exception:
+        except Exception as exc:
+            logger.debug(f"[guild={guild_id}] _count_real_humans falhou: {exc}")
             return -1
 
     def _is_empty_player(self, guild_id: int) -> bool:
@@ -659,6 +655,7 @@ class ChildMusicController:
 
         @bot.listen("on_voice_state_update")
         async def _voice_state_handler(member, before, after):
+            self._update_voice_participant(member, before, after)
             bot_user = getattr(bot, "user", None)
             if bot_user is None:
                 return
