@@ -26,7 +26,7 @@ services:
     image: ghcr.io/lavalink-devs/lavalink:4-alpine
     container_name: bot-mae-filhas-lavalink
     restart: unless-stopped
-    mem_limit: 1g
+    mem_limit: 3g
     cpus: "2.0"
     ports:
       - "127.0.0.1:2333:2333"
@@ -53,7 +53,7 @@ services:
     image: deploy-yt-cipher:latest
     container_name: bot-mae-filhas-yt-cipher
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 1g
     cpus: "1.0"
     environment:
       API_TOKEN: ${YT_CIPHER_PASSWORD:?YT_CIPHER_PASSWORD must be set in .env}
