@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import sys
+import json
+import tempfile
+import unittest
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SHARED = ROOT / "shared"
+MAE = ROOT / "mae"
+if str(SHARED) not in sys.path:
+    sys.path.insert(0, str(SHARED))
+if str(MAE) not in sys.path:
+    sys.path.insert(0, str(MAE))
+
+from kernel.child_config import (
+    is_placeholder_child_secret,
+    load_children_from_json,
+    validate_child_listener,
+    validate_child_transport,
+)
+from kernel.protocol import Cmd, PlayCmd, sign_cmd, sign_payload, verify_hmac
+from music.rate_limit import SlidingWindowLimiter
+
+schema_spec = spec_from_file_location(
+    "music_schema",
+    ROOT / "shared" / "kernel" / "database" / "schema.py",
+)
+assert schema_spec is not None and schema_spec.loader is not None
+schema_module = module_from_spec(schema_spec)
+schema_spec.loader.exec_module(schema_module)
+MIGRATIONS = schema_module.MIGRATIONS
+POST_MIGRATION_INDEXES_SQL = schema_module.POST_MIGRATION_INDEXES_SQL
+SCHEMA_SQL = schema_module.SCHEMA_SQL
+
+
+class SharedSecurityTests(unittest.TestCase):
+    def test_hmac_covers_track_url_and_metadata(self) -> None:
+        command = PlayCmd(
+            cmd_id="command-id",
+            guild_id=1,
+            channel_id=2,
+            user_id=3,
+            nonce="nonce",
+            track_url="https://example.test/original",
+            track_meta={"title": "Original"},
+        )
+        sign_cmd("a" * 32, command)
+        payload = command.to_dict()
+
+        self.assertTrue(verify_hmac("a" * 32, payload))
+
+        payload["track_url"] = "https://example.test/tampered"
+        self.assertFalse(verify_hmac("a" * 32, payload))
+
+    def test_hmac_covers_bind_options_added_after_command_creation(self) -> None:
+        payload = Cmd(
+            cmd_id="bind-id",
+            guild_id=1,
+            channel_id=2,
+            user_id=0,
+            nonce="nonce",
+            action="bind",
+        ).to_dict()
+        payload["require_active"] = True
+        sign_payload("b" * 32, payload)
+
+        self.assertTrue(verify_hmac("b" * 32, payload))
+        payload["require_active"] = False
+        self.assertFalse(verify_hmac("b" * 32, payload))
+
+    def test_example_and_short_secrets_are_rejected(self) -> None:
+        self.assertTrue(is_placeholder_child_secret("REPLACE_WITH_A_UNIQUE_HMAC_SECRET"))
+        self.assertTrue(is_placeholder_child_secret("short-secret"))
+        self.assertFalse(is_placeholder_child_secret("x" * 32))
+
+    def test_invalid_child_ports_are_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            validate_child_transport("miku", host="127.0.0.1", port=0)
+        with self.assertRaises(ValueError):
+            validate_child_transport("miku", host="127.0.0.1", port=65536)
+        with self.assertRaises(ValueError):
+            validate_child_transport("miku", host="127.0.0.1", port=8002.5)
+        with self.assertRaises(ValueError):
+            validate_child_transport("miku", host="127.0.0.1", port=True)
+
+    def test_child_listener_must_be_loopback(self) -> None:
+        validate_child_listener("127.0.0.1", 8002)
+        with self.assertRaises(ValueError):
+            validate_child_listener("0.0.0.0", 8002)
+
+    def test_duplicate_child_ids_are_rejected(self) -> None:
+        children = [
+            {
+                "id": "miku",
+                "host": "127.0.0.1",
+                "port": 8002,
+                "secret": "a" * 32,
+            },
+            {
+                "id": "miku",
+                "host": "127.0.0.1",
+                "port": 8004,
+                "secret": "b" * 32,
+            },
+        ]
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json") as handle:
+            json.dump(children, handle)
+            handle.flush()
+            with self.assertRaises(ValueError):
+                load_children_from_json(handle.name)
+
+    def test_rate_limiter_can_check_without_consuming_a_slot(self) -> None:
+        limiter = SlidingWindowLimiter(limit=1, window_seconds=60, now=lambda: 1.0)
+        self.assertTrue(limiter.can_allow("user"))
+        self.assertTrue(limiter.can_allow("user"))
+        self.assertTrue(limiter.allow("user"))
+        self.assertFalse(limiter.can_allow("user"))
+
+    def test_rate_limiter_keeps_default_behavior_after_cleanup(self) -> None:
+        limiter = SlidingWindowLimiter(limit=1, window_seconds=60, now=lambda: 1.0)
+        for index in range(1001):
+            self.assertTrue(limiter.allow(f"user-{index}"))
+        self.assertTrue(limiter.allow("new-user"))
+
+    def test_music_schema_keeps_versioned_migrations(self) -> None:
+        migration_names = [name for name, _sql in MIGRATIONS]
+        self.assertEqual(
+            migration_names,
+            [
+                "001_add_loop_mode",
+                "002_queue_status_source_type",
+                "003_add_music_queue_fk",
+                "004_add_music_queue_check_constraints",
+                "005_reconcile_music_queue_fk",
+            ],
+        )
+        self.assertIn("idx_music_queue_status", POST_MIGRATION_INDEXES_SQL)
+        self.assertNotIn("idx_music_queue_status", SCHEMA_SQL)
+
+
+if __name__ == "__main__":
+    unittest.main()

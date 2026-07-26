@@ -1,0 +1,21 @@
+[Unit]
+Description=Bot Mae Filhas - Filha %i
+After=network-online.target docker.service bot-mae-filhas-mae.service
+Wants=network-online.target docker.service
+Requires=bot-mae-filhas-mae.service
+
+[Service]
+Type=simple
+User=hermes
+WorkingDirectory=/data/bot-mae-filhas
+EnvironmentFile=/data/bot-mae-filhas/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 filhas/main.py %i
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bot-mae-filhas-child-%i
+
+[Install]
+WantedBy=multi-user.target

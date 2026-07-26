@@ -1,0 +1,48 @@
+# Bot Mae e Filhas: Musica
+
+Extracao independente do sistema de musica do Vakynix. Este diretorio nao contem
+cogs de moderacao, filtros, IA, painel ou configuracao original com segredos.
+
+## Estrutura
+
+- `mae/`: bot Discord que registra `/play`, `/skip`, `/pause`, `/resume`,
+  `/leave`, `/reconnect`, `/stop`, `/loop`, `/queue`, `/remove`, `/stopqueue`
+  e `/nowplaying`.
+- `filhas/`: worker universal. Execute uma instancia para cada bot de musica.
+- `shared/`: protocolo HMAC, configuracao de filhas, banco PostgreSQL e helpers.
+- `data/music_children.example.json`: modelo sem tokens ou segredos.
+- `lavalink/`: Docker Compose do Lavalink, yt-cipher e plugins de audio.
+
+## Preparacao
+
+1. Crie um ambiente Python 3.11+ e instale `pip install -r requirements.txt`.
+2. Crie `.env` a partir de `.env.example` e preencha apenas os valores locais.
+3. Crie `data/music_children.json` a partir do exemplo e substitua o valor de
+   `secret` por um segredo HMAC aleatorio, unico e com pelo menos 32 caracteres
+   para cada filha. Configure os tokens das filhas no ambiente usando os nomes
+   em `discord_token_env`.
+4. Inicie a mae primeiro: `python mae/main.py`. Ela cria ou atualiza o schema
+   de musica antes de qualquer worker registrar health.
+5. Inicie uma filha por vez, por exemplo: `python filhas/main.py miku`.
+
+## Audio Runtime
+
+Antes das filhas, suba o runtime em `lavalink/` conforme o
+[`README`](./lavalink/README.md). O compose mantem Lavalink e yt-cipher em
+loopback, e os workers usam `FILHO_LAVALINK_HOST=127.0.0.1` e porta `2333`.
+
+## VPS Logs
+
+Os templates de systemd e a politica de retenção estão em
+[`deploy/LOGGING.md`](./deploy/LOGGING.md). Eles são exemplos para revisão antes
+de qualquer instalação na VPS; não alteram serviços em execução.
+
+O schema criado pela mae contem somente `music_sessions`, `music_queue` e
+`music_health`, com migrations idempotentes para as versoes anteriores dessas
+tabelas. Execute-o contra um banco destinado ao sistema de musica.
+
+## Comandos Publicos
+
+Todos os comandos de musica sao publicos para membros do servidor. Os comandos
+continuam exigindo um canal de voz quando aplicavel e usam rate limits por
+usuario e servidor para reduzir spam.

@@ -1,0 +1,6 @@
+nextcord>=3.1.1
+PyNaCl>=1.5.0
+aiohttp
+asyncpg>=0.29.0
+python-dotenv>=1.0.0
+yt-dlp>=2025.1.15

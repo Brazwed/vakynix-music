@@ -1,0 +1,7 @@
+.env
+filhas/.env
+lavalink/.env
+data/music_children.json
+logs/
+__pycache__/
+*.py[cod]
