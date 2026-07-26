@@ -21,7 +21,7 @@ from kernel.child_config import (
     validate_child_listener,
     validate_child_transport,
 )
-from kernel.protocol import Cmd, PlayCmd, sign_cmd, sign_payload, verify_hmac
+from kernel.protocol import Cmd, PlayCmd, PlaylistAddCmd, sign_cmd, sign_payload, verify_hmac
 from music.rate_limit import SlidingWindowLimiter
 
 schema_spec = spec_from_file_location(
@@ -70,6 +70,32 @@ class SharedSecurityTests(unittest.TestCase):
         self.assertTrue(verify_hmac("b" * 32, payload))
         payload["require_active"] = False
         self.assertFalse(verify_hmac("b" * 32, payload))
+
+    def test_hmac_covers_every_playlist_batch_item(self) -> None:
+        command = PlaylistAddCmd(
+            cmd_id="playlist-id",
+            guild_id=1,
+            channel_id=2,
+            user_id=3,
+            nonce="nonce",
+            playlist_name="Playlist do Spotify",
+            tracks=[
+                {
+                    "track_url": "ytsearch:first artist",
+                    "track_meta": {"title": "First", "duration_ms": 120_000},
+                },
+                {
+                    "track_url": "ytsearch:second artist",
+                    "track_meta": {"title": "Second", "duration_ms": 180_000},
+                },
+            ],
+        )
+        sign_cmd("c" * 32, command)
+        payload = command.to_dict()
+
+        self.assertTrue(verify_hmac("c" * 32, payload))
+        payload["tracks"][1]["track_url"] = "ytsearch:tampered"
+        self.assertFalse(verify_hmac("c" * 32, payload))
 
     def test_example_and_short_secrets_are_rejected(self) -> None:
         self.assertTrue(is_placeholder_child_secret("REPLACE_WITH_A_UNIQUE_HMAC_SECRET"))

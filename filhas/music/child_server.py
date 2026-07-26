@@ -475,6 +475,7 @@ def build_app(config: dict[str, Any]) -> web.Application:
     app.router.add_post("/v1/heartbeat", heartbeat)
     app.router.add_post("/v1/cmd/play", _cmd_handler)
     app.router.add_post("/v1/cmd/queue_add", _cmd_handler)
+    app.router.add_post("/v1/cmd/playlist_add", _cmd_handler)
     app.router.add_post("/v1/cmd/queue_get", _cmd_handler)
     app.router.add_post("/v1/cmd/queue_remove", _cmd_handler)
     app.router.add_post("/v1/cmd/queue_clear", _cmd_handler)

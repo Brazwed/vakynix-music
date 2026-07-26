@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import os
 import re
 import time
@@ -33,6 +34,7 @@ _TOKEN_LOCK = asyncio.Lock()
 _TOKEN_REFRESH_SKEW_SECONDS = 60
 _SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 _MAX_SPOTIFY_PAGES = 100
+_MAX_SPOTIFY_TRACKS = 500
 
 
 def _spotify_timeout() -> aiohttp.ClientTimeout:
@@ -43,7 +45,20 @@ def _spotify_timeout() -> aiohttp.ClientTimeout:
         seconds = 15
     return aiohttp.ClientTimeout(total=seconds)
 
-async def _get_token(*, force_refresh: bool = False) -> str:
+@asynccontextmanager
+async def _spotify_session(session: aiohttp.ClientSession | None):
+    if session is not None:
+        yield session
+        return
+    async with aiohttp.ClientSession(timeout=_spotify_timeout()) as owned_session:
+        yield owned_session
+
+
+async def _get_token(
+    session: aiohttp.ClientSession | None = None,
+    *,
+    force_refresh: bool = False,
+) -> str:
     cached = _TOKEN_CACHE.get('access_token')
     expires_at = _TOKEN_CACHE.get('expires_at', 0.0)
     if (
@@ -71,11 +86,12 @@ async def _get_token(*, force_refresh: bool = False) -> str:
             raise SpotifyResolveError('SPOTIFY_CLIENT_ID e SPOTIFY_CLIENT_SECRET devem ser configurados no .env')
         auth = aiohttp.BasicAuth(cid, secret)
         try:
-            async with aiohttp.ClientSession(timeout=_spotify_timeout()) as session:
-                async with session.post(
+            async with _spotify_session(session) as http_session:
+                async with http_session.post(
                     'https://accounts.spotify.com/api/token',
                     data={'grant_type': 'client_credentials'},
                     auth=auth,
+                    timeout=_spotify_timeout(),
                 ) as resp:
                     if resp.status != 200:
                         text = await resp.text()
@@ -96,18 +112,27 @@ async def _get_token(*, force_refresh: bool = False) -> str:
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, TypeError, ValueError) as exc:
             raise SpotifyResolveError(f'Falha ao obter token do Spotify: {exc}') from exc
 
-async def _api_get(path: str, *, retry_on_unauthorized: bool = True) -> dict[str, Any]:
-    token = await _get_token()
+async def _api_get(
+    path: str,
+    session: aiohttp.ClientSession | None = None,
+    *,
+    retry_on_unauthorized: bool = True,
+) -> dict[str, Any]:
+    token = await _get_token(session)
     if path.startswith(f"{_SPOTIFY_API_BASE}/"):
         url = path
     else:
         url = f"{_SPOTIFY_API_BASE}/{path.lstrip('/')}"
     try:
-        async with aiohttp.ClientSession(timeout=_spotify_timeout()) as session:
-            async with session.get(url, headers={'Authorization': f'Bearer {token}'}) as resp:
+        async with _spotify_session(session) as http_session:
+            async with http_session.get(
+                url,
+                headers={'Authorization': f'Bearer {token}'},
+                timeout=_spotify_timeout(),
+            ) as resp:
                 if resp.status == 401 and retry_on_unauthorized:
                     _TOKEN_CACHE.clear()
-                    return await _api_get(path, retry_on_unauthorized=False)
+                    return await _api_get(path, session, retry_on_unauthorized=False)
                 if resp.status == 403:
                     text = await resp.text()
                     raise SpotifyResolveError(f'Spotify API retornou 403: {text[:200]}')
@@ -124,17 +149,26 @@ async def _api_get(path: str, *, retry_on_unauthorized: bool = True) -> dict[str
         raise SpotifyResolveError(f'Falha ao consultar Spotify: {exc}') from exc
 
 
-async def _api_get_pages(path: str) -> list[dict[str, Any]]:
+async def _api_get_pages(
+    path: str,
+    session: aiohttp.ClientSession | None = None,
+    *,
+    max_items: int = _MAX_SPOTIFY_TRACKS,
+) -> list[dict[str, Any]]:
+    if max_items <= 0:
+        raise SpotifyResolveError("limite de faixas Spotify deve ser maior que zero")
     items: list[dict[str, Any]] = []
     next_path: str | None = path
     for _page in range(_MAX_SPOTIFY_PAGES):
         if next_path is None:
             return items
-        data = await _api_get(next_path)
+        data = await _api_get(next_path, session)
         page_items = data.get("items") or []
         if not isinstance(page_items, list):
             raise SpotifyResolveError("Spotify retornou lista de faixas invalida")
         items.extend(item for item in page_items if isinstance(item, dict))
+        if len(items) >= max_items:
+            return items[:max_items]
         next_value = data.get("next")
         if next_value is None:
             return items
@@ -143,12 +177,15 @@ async def _api_get_pages(path: str) -> list[dict[str, Any]]:
         next_path = next_value
     raise SpotifyResolveError("Playlist ou album do Spotify excede o limite de paginas")
 
-async def resolve_spotify_track(url: str) -> ResolvedSpotifyTrack:
+async def resolve_spotify_track(
+    url: str,
+    session: aiohttp.ClientSession | None = None,
+) -> ResolvedSpotifyTrack:
     match = re.search(r'(?:open\.spotify\.com/(?:intl-[a-z]{2}/)?track/|spotify:track:)([a-zA-Z0-9]+)', url)
     if not match:
         raise SpotifyResolveError(f'URL de track invalida: {url}')
     track_id = match.group(1)
-    data = await _api_get(f'tracks/{track_id}')
+    data = await _api_get(f'tracks/{track_id}', session)
     track_url = data.get('external_urls', {}).get('spotify') or f'https://open.spotify.com/track/{track_id}'
     images = data.get('album', {}).get('images', [])
     return ResolvedSpotifyTrack(
@@ -160,12 +197,21 @@ async def resolve_spotify_track(url: str) -> ResolvedSpotifyTrack:
         thumbnail=images[0].get('url') if images else None,
     )
 
-async def resolve_spotify_album(url: str) -> list[ResolvedSpotifyTrack]:
+async def resolve_spotify_album(
+    url: str,
+    session: aiohttp.ClientSession | None = None,
+    *,
+    max_tracks: int = _MAX_SPOTIFY_TRACKS,
+) -> list[ResolvedSpotifyTrack]:
     match = re.search(r'(?:open\.spotify\.com/(?:intl-[a-z]{2}/)?album/|spotify:album:)([a-zA-Z0-9]+)', url)
     if not match:
         raise SpotifyResolveError(f'URL de album invalida: {url}')
     album_id = match.group(1)
-    tracks = await _api_get_pages(f'albums/{album_id}/tracks?limit=50')
+    tracks = await _api_get_pages(
+        f"albums/{album_id}/tracks?limit=50",
+        session,
+        max_items=max_tracks,
+    )
     result = []
     for t in tracks:
         track_id = t.get("id")
@@ -191,9 +237,18 @@ async def _extract_playlist_id(url: str) -> str:
     return match.group(1)
 
 
-async def resolve_spotify_playlist(url: str) -> list[ResolvedSpotifyTrack]:
+async def resolve_spotify_playlist(
+    url: str,
+    session: aiohttp.ClientSession | None = None,
+    *,
+    max_tracks: int = _MAX_SPOTIFY_TRACKS,
+) -> list[ResolvedSpotifyTrack]:
     playlist_id = await _extract_playlist_id(url)
-    items = await _api_get_pages(f'playlists/{playlist_id}/tracks?limit=100')
+    items = await _api_get_pages(
+        f"playlists/{playlist_id}/tracks?limit=100",
+        session,
+        max_items=max_tracks,
+    )
     result = []
     for item in items:
         t = item.get('track')
@@ -215,17 +270,22 @@ async def resolve_spotify_playlist(url: str) -> list[ResolvedSpotifyTrack]:
         raise SpotifyResolveError("Playlist do Spotify nao possui faixas disponiveis")
     return result
 
-async def resolve_spotify_async(url: str) -> list[ResolvedSpotifyTrack]:
+async def resolve_spotify_async(
+    url: str,
+    session: aiohttp.ClientSession | None = None,
+    *,
+    max_tracks: int = _MAX_SPOTIFY_TRACKS,
+) -> list[ResolvedSpotifyTrack]:
     try:
         url_clean = url.split('?')[0]
         url_clean = re.sub(r'/intl-[a-z]{2}/', '/', url_clean)
         if '/track/' in url_clean or url_clean.startswith('spotify:track:'):
-            track = await resolve_spotify_track(url_clean)
+            track = await resolve_spotify_track(url_clean, session)
             return [track] if track else []
         if '/album/' in url_clean or url_clean.startswith('spotify:album:'):
-            return await resolve_spotify_album(url_clean)
+            return await resolve_spotify_album(url_clean, session, max_tracks=max_tracks)
         if '/playlist/' in url_clean or url_clean.startswith('spotify:playlist:'):
-            return await resolve_spotify_playlist(url_clean)
+            return await resolve_spotify_playlist(url_clean, session, max_tracks=max_tracks)
         raise SpotifyResolveError(f'Tipo de URL Spotify nao suportado: {url}')
     except SpotifyResolveError:
         raise

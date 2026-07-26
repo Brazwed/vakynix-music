@@ -112,6 +112,13 @@ class QueueAddCmd(Cmd):
 
 
 @dataclass
+class PlaylistAddCmd(Cmd):
+    action: str = "playlist_add"
+    playlist_name: str = ""
+    tracks: list[dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
 class SkipCmd(Cmd):
     action: str = "skip"
 

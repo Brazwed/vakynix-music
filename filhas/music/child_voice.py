@@ -455,6 +455,10 @@ class ChildMusicController:
     def _track_max_duration_ms(self) -> int:
         return self._env_int("_track_max_duration_ms_cached", "MUSIC_TRACK_MAX_DURATION_MS", 0)
 
+    def _spotify_playlist_max_tracks(self) -> int:
+        configured = self._env_int("_spotify_playlist_max_tracks_cached", "MUSIC_SPOTIFY_PLAYLIST_MAX_TRACKS", 500)
+        return min(max(1, configured), 500)
+
     def _empty_queue_idle_seconds(self, fallback: int) -> int:
         cached = self._empty_queue_idle_seconds_cached
         if cached is not None:
@@ -983,7 +987,14 @@ class ChildMusicController:
             pass
         return dict(fallback_meta) if fallback_meta else {}
 
-    async def _resolve_and_play(self, guild_id: int, queued: QueuedTrack, *, position_ms: int = 0) -> dict[str, Any]:
+    async def _resolve_and_play(
+        self,
+        guild_id: int,
+        queued: QueuedTrack,
+        *,
+        position_ms: int = 0,
+        sync_queue: bool = True,
+    ) -> dict[str, Any]:
         playlist_failed = False
 
         if queued.is_playlist and queued.lavalink_track is None:
@@ -1010,7 +1021,8 @@ class ChildMusicController:
                 if queued.lavalink_track.info and queued.lavalink_track.info.get("artworkUrl"):
                     resolved_meta["thumbnail"] = queued.lavalink_track.info["artworkUrl"]
                 queued.track_meta.update(resolved_meta)
-                await self._db_sync_queue(guild_id)
+                if sync_queue:
+                    await self._db_sync_queue(guild_id)
                 result = {"ok": True, "track": resolved_meta, "player": player}
                 if playlist_failed:
                     result["playlist_warning"] = "A playlist nao pode ser carregada. Apenas a primeira faixa esta tocando."
@@ -1046,7 +1058,8 @@ class ChildMusicController:
         self._sync_state(guild_id)
         await self.sync_presence()
         await self._db_update_track(guild_id)
-        await self._db_sync_queue(guild_id)
+        if sync_queue:
+            await self._db_sync_queue(guild_id)
         result = {"ok": True, "track": track.info, "player": player}
         if playlist_failed:
             result["playlist_warning"] = "A playlist nao pode ser carregada. Apenas a primeira faixa esta tocando."
@@ -1349,6 +1362,107 @@ class ChildMusicController:
                 qt.track_meta["thumbnail"] = meta_out["artworkUrl"]
             await self._db_sync_queue(guild_id, channel_id)
             return {"ok": True, "queued": True, "position": len(sq.up_next()), "track_url": track_url, "track": meta_out}
+
+    async def playlist_add(self, payload: dict[str, Any]) -> dict[str, Any]:
+        guild_id = int(payload["guild_id"])
+        channel_id = int(payload["channel_id"])
+        user_id = int(payload.get("user_id") or 0)
+        playlist_name = str(payload.get("playlist_name") or "Playlist do Spotify")
+        raw_tracks = payload.get("tracks")
+        max_tracks = self._spotify_playlist_max_tracks()
+        if not isinstance(raw_tracks, list) or not raw_tracks:
+            raise ChildMusicError("playlist sem faixas")
+        if max_tracks <= 0 or len(raw_tracks) > max_tracks:
+            raise ChildMusicError(f"playlist excede o limite de {max_tracks} faixas")
+
+        tracks: list[QueuedTrack] = []
+        duration_skipped = 0
+        max_duration = self._track_max_duration_ms()
+        for item in raw_tracks:
+            if not isinstance(item, dict):
+                raise ChildMusicError("faixa da playlist invalida")
+            track_url = self._normalize_url(str(item.get("track_url") or "").strip())
+            track_meta = item.get("track_meta") or {}
+            if not track_url or not isinstance(track_meta, dict):
+                raise ChildMusicError("faixa da playlist invalida")
+            duration = track_meta.get("duration_ms")
+            if (
+                max_duration > 0
+                and isinstance(duration, (int, float))
+                and int(duration) > max_duration
+            ):
+                duration_skipped += 1
+                continue
+            tracks.append(
+                QueuedTrack(
+                    track_url=track_url,
+                    track_meta=dict(track_meta),
+                    added_by=user_id,
+                    source_type=detect_source_type(query=track_url),
+                )
+            )
+        if not tracks:
+            raise ChildMusicError("nenhuma faixa da playlist atende aos limites configurados")
+
+        async with self._lock(guild_id):
+            sq = self._queue(guild_id)
+            if not sq._tracks:
+                restored = await self._try_restore_session_queue(guild_id, channel_id)
+                if restored is not None:
+                    self._queues[guild_id] = restored
+                    sq = restored
+
+            has_pending = self._current_track.get(guild_id) is not None or sq.remaining_count() > 0
+            max_size = self._queue_max_size()
+            available = max(0, max_size - len(sq.up_next())) if max_size > 0 else len(tracks)
+            allowed = tracks[:available] if has_pending and max_size > 0 else tracks
+            if not has_pending and max_size > 0:
+                allowed = tracks[: available + 1]
+            queue_skipped = len(tracks) - len(allowed)
+            if not allowed:
+                raise ChildMusicError(f"fila cheia (max {max_size} faixas)")
+
+            if has_pending:
+                position = len(sq.up_next()) + 1
+                sq.extend(allowed)
+                self._empty_queue_since.pop(guild_id, None)
+                await self._db_sync_queue(guild_id, channel_id)
+                return {
+                    "ok": True,
+                    "queued": True,
+                    "position": position,
+                    "track_url": allowed[0].track_url,
+                    "track": allowed[0].track_meta,
+                    "playlist": {
+                        "name": playlist_name,
+                        "total": len(raw_tracks),
+                        "added": len(allowed),
+                        "skipped": duration_skipped + queue_skipped,
+                    },
+                }
+
+            first, *remaining = allowed
+            first.lavalink_track = await self._check_track_duration(
+                self._to_lavalink_identifier(first.track_url)
+            )
+            await self.ensure_voice(guild_id, channel_id)
+            result = await self._resolve_and_play(guild_id, first, sync_queue=False)
+            if remaining:
+                sq.extend(remaining)
+            self._empty_queue_since.pop(guild_id, None)
+            await self._db_sync_queue(guild_id, channel_id)
+            result.update(
+                {
+                    "queued": False,
+                    "playlist": {
+                        "name": playlist_name,
+                        "total": len(raw_tracks),
+                        "added": len(remaining),
+                        "skipped": duration_skipped + queue_skipped,
+                    },
+                }
+            )
+            return result
 
     async def get_queue(self, payload: dict[str, Any]) -> dict[str, Any]:
         guild_id = int(payload["guild_id"])
@@ -1857,6 +1971,7 @@ class ChildMusicController:
         handlers = {
             "play": self.play,
             "queue_add": self.queue_add,
+            "playlist_add": self.playlist_add,
             "queue_get": self.get_queue,
             "queue_remove": self.queue_remove,
             "queue_clear": self.queue_clear,

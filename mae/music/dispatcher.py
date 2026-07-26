@@ -40,6 +40,7 @@ from kernel.protocol import (
     NowPlayingCmd,
     PauseCmd,
     PlayCmd,
+    PlaylistAddCmd,
     QueueAddCmd,
     QueueClearCmd,
     QueueRemoveCmd,
@@ -97,6 +98,13 @@ class MusicDispatcher:
             return int(os.getenv("MUSIC_CHILD_MAX_LOAD", "1"))
         except (TypeError, ValueError):
             return 1
+
+    @staticmethod
+    def _spotify_playlist_max_tracks() -> int:
+        try:
+            return min(max(1, int(os.getenv("MUSIC_SPOTIFY_PLAYLIST_MAX_TRACKS", "500"))), 500)
+        except (TypeError, ValueError):
+            return 500
 
     async def _post(
         self,
@@ -270,33 +278,37 @@ class MusicDispatcher:
         track_meta: dict[str, Any] | None = None,
     ) -> DispatchResult:
         child, existing = await self._pick_child_for_session(guild_id, channel_id)
-        if existing and existing.get("current_track_url"):
-            return await self._enqueue(child, guild_id, channel_id, user_id, track_url, track_meta)
-
         if is_spotify_url(track_url):
             if not is_valid_spotify_play_url(track_url):
                 raise MusicDispatchError(
                     "Link do Spotify nao suportado. Use track, album ou playlist do Spotify."
                 )
             try:
-                resolved = await resolve_spotify_async(track_url)
+                resolved = await resolve_spotify_async(
+                    track_url,
+                    self._session,
+                    max_tracks=self._spotify_playlist_max_tracks(),
+                )
                 if resolved:
+                    if len(resolved) > 1:
+                        try:
+                            return await self._playlist_add(
+                                child,
+                                guild_id,
+                                channel_id,
+                                user_id,
+                                track_url,
+                                resolved,
+                            )
+                        except Exception:
+                            if not existing or not existing.get("current_track_url"):
+                                await self._cleanup_stale_play_failure(guild_id, channel_id, child, user_id)
+                            raise
                     r = resolved[0]
                     query = f'{r.title} {r.artist or ""}'.strip()
-                    if track_meta is None:
-                        track_meta = {}
-                    track_meta['title'] = r.title
-                    track_meta['author'] = r.artist or ''
-                    track_meta['thumbnail'] = r.thumbnail or ''
+                    track_meta = r.to_meta()
                     _log.info('spotify resolvido: %s -> ytsearch:%s', r.track_url, query)
                     track_url = f'ytsearch:{query}'
-                    if len(resolved) > 1:
-                        for t in resolved[1:]:
-                            q = f'{t.title} {t.artist or ""}'.strip()
-                            m = dict(track_meta)
-                            m['title'] = t.title
-                            m['author'] = t.artist or ''
-                            await self._enqueue(child, guild_id, channel_id, user_id, f'ytsearch:{q}', m)
             except SpotifyResolveError as exc:
                 _log.warning('spotify resolve falhou: %s', exc)
                 raise MusicDispatchError(
@@ -304,11 +316,49 @@ class MusicDispatcher:
                     f"Verifique se o link e valido ou tente novamente mais tarde."
                 ) from exc
 
+        if existing and existing.get("current_track_url"):
+            return await self._enqueue(child, guild_id, channel_id, user_id, track_url, track_meta)
+
         try:
             return await self._play_now(child, guild_id, channel_id, user_id, track_url, track_meta)
         except Exception:
             await self._cleanup_stale_play_failure(guild_id, channel_id, child, user_id)
             raise
+
+    async def _playlist_add(
+        self,
+        child: ChildEndpoint,
+        guild_id: int,
+        channel_id: int,
+        user_id: int,
+        source_url: str,
+        tracks: list[Any],
+    ) -> DispatchResult:
+        items = []
+        for track in tracks:
+            query = f'{track.title} {track.artist or ""}'.strip()
+            items.append(
+                {
+                    "track_url": f"ytsearch:{query}",
+                    "track_meta": track.to_meta(),
+                }
+            )
+        playlist_name = "Album do Spotify" if "/album/" in source_url or source_url.startswith("spotify:album:") else "Playlist do Spotify"
+        cmd = PlaylistAddCmd(
+            cmd_id=make_cmd_id(),
+            guild_id=int(guild_id),
+            channel_id=int(channel_id),
+            user_id=int(user_id),
+            nonce=make_nonce(),
+            playlist_name=playlist_name,
+            tracks=items,
+        )
+        sign_cmd(child.secret, cmd)
+        result = await self._post(child, "/v1/cmd/playlist_add", cmd.to_dict())
+        if result.status >= 400:
+            raise MusicDispatchError(f"playlist_add no filho {child.id} falhou: HTTP {result.status}")
+        result.body["_action"] = "queue_add" if result.body.get("queued") else "play"
+        return result
 
     async def _enqueue(
         self,
