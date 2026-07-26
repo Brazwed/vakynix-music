@@ -117,6 +117,59 @@ class SpotifyPlaylistControllerTests(unittest.IsolatedAsyncioTestCase):
             ],
         }
 
+    def test_youtube_video_link_drops_its_auto_radio_parameters(self) -> None:
+        url = "https://www.youtube.com/watch?v=xAM51Ovpr9M&list=RDxAM51Ovpr9M&start_radio=1&pp=ygUHbWMgcG96ZaAHAQ%3D%3D"
+
+        normalized = ChildMusicController._normalize_url(url)
+
+        self.assertEqual(
+            "https://www.youtube.com/watch?v=xAM51Ovpr9M&pp=ygUHbWMgcG96ZaAHAQ%3D%3D",
+            normalized,
+        )
+        self.assertFalse(ChildMusicController._is_playlist_url(normalized))
+
+    def test_youtube_short_link_drops_mix_parameters(self) -> None:
+        url = "https://youtu.be/abc123?list=RDabc123&start_radio=1"
+
+        normalized = ChildMusicController._normalize_url(url)
+
+        self.assertEqual("https://youtu.be/abc123", normalized)
+        self.assertFalse(ChildMusicController._is_playlist_url(normalized))
+
+    def test_explicit_youtube_playlist_remains_a_playlist(self) -> None:
+        url = "https://www.youtube.com/watch?v=ueElsoR2v0U&list=PLWpzdTueIsEM&pp=sAgC"
+
+        self.assertEqual(url, ChildMusicController._normalize_url(url))
+        self.assertTrue(ChildMusicController._is_playlist_url(url))
+
+    def test_youtube_mix_remains_a_playlist(self) -> None:
+        url = "https://www.youtube.com/watch?v=-Tc8Qs3Yjm8&list=RDGMEMFDHdtbQF5jLxlUZMleBN_wVM-Tc8Qs3Yjm8&start_radio=1"
+
+        self.assertEqual(url, ChildMusicController._normalize_url(url))
+        self.assertTrue(ChildMusicController._is_playlist_url(url))
+
+    def test_youtube_music_playlist_remains_a_playlist(self) -> None:
+        url = "https://music.youtube.com/playlist?list=PLWpzdTueIsEM&si=4_x8gHTSpma2BEjL"
+
+        normalized = ChildMusicController._normalize_url(url)
+
+        self.assertEqual(
+            "https://www.youtube.com/playlist?list=PLWpzdTueIsEM&si=4_x8gHTSpma2BEjL",
+            normalized,
+        )
+        self.assertTrue(ChildMusicController._is_playlist_url(normalized))
+
+    def test_youtube_music_single_remains_a_single_video(self) -> None:
+        url = "https://music.youtube.com/watch?v=IqTqtI7Y2fA&si=m3_59oQKYeBeUKVu"
+
+        normalized = ChildMusicController._normalize_url(url)
+
+        self.assertEqual(
+            "https://www.youtube.com/watch?v=IqTqtI7Y2fA&si=m3_59oQKYeBeUKVu",
+            normalized,
+        )
+        self.assertFalse(ChildMusicController._is_playlist_url(normalized))
+
     async def test_idle_guild_starts_first_track_and_persists_once(self) -> None:
         controller, lavalink = self.make_controller()
 

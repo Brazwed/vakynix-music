@@ -170,7 +170,40 @@ class ChildMusicController:
 
     @staticmethod
     def _normalize_url(url: str) -> str:
-        return url.replace("music.youtube.com", "www.youtube.com")
+        url = url.replace("music.youtube.com", "www.youtube.com")
+        from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+        try:
+            parsed = urlparse(url)
+            host = (parsed.hostname or "").lower()
+            path = parsed.path.rstrip("/")
+            query = parse_qsl(parsed.query, keep_blank_values=True)
+            video_id = next((value for key, value in query if key == "v" and value), "")
+            has_video_id = bool(video_id)
+            is_video_url = (
+                (host.endswith("youtube.com") and path == "/watch" and has_video_id)
+                or (host == "youtu.be" and bool(path.strip("/")))
+                or (host.endswith("youtube.com") and path.startswith("/shorts/"))
+            )
+            if not is_video_url:
+                return url
+            if host == "youtu.be":
+                video_id = path.strip("/")
+            elif path.startswith("/shorts/"):
+                video_id = path.rsplit("/", 1)[-1]
+            list_id = next((value for key, value in query if key == "list" and value), "")
+            # Keep explicit playlists and mixes. YouTube adds RD<video_id> to
+            # some single-video links; that is the auto-radio for this video.
+            if list_id.startswith("PL") or (list_id.startswith("RD") and list_id != f"RD{video_id}"):
+                return url
+            query = [
+                (key, value)
+                for key, value in query
+                if key not in {"list", "index", "start_radio"}
+            ]
+            return urlunparse(parsed._replace(query=urlencode(query)))
+        except Exception:
+            return url
 
     @staticmethod
     def _playlist_identifier(url: str) -> str:
@@ -1146,7 +1179,8 @@ class ChildMusicController:
         except LavalinkError:
             return None
 
-    def _is_playlist_url(self, url: str) -> bool:
+    @staticmethod
+    def _is_playlist_url(url: str) -> bool:
         lower = url.lower()
         if "start_radio=1" in lower:
             return True

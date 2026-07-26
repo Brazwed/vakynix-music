@@ -54,3 +54,10 @@ Lavalink como buscas no YouTube. Albuns e playlists preservam essa ordem e
 adicionam no maximo 500 faixas por comando, configuravel por
 `MUSIC_SPOTIFY_PLAYLIST_MAX_TRACKS` (o teto e 500). A fila pode misturar
 faixas Spotify e YouTube normalmente.
+
+## YouTube
+
+Links de video do YouTube reproduzem uma faixa unica quando o site inclui o
+radio automatico desse mesmo video (`list=RD<video-id>`). Playlists (`list=PL`)
+e mixes reais continuam sendo carregados como fila. Tambem e possivel usar uma
+URL explicita `youtube.com/playlist?list=...`.
