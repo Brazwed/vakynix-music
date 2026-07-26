@@ -33,8 +33,6 @@ services:
     environment:
       LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:?LAVALINK_PASSWORD must be set in .env}
       YT_CIPHER_PASSWORD: ${YT_CIPHER_PASSWORD:?YT_CIPHER_PASSWORD must be set in .env}
-      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
-      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
     volumes:
       - ./application.yml:/opt/Lavalink/application.yml:ro
       - lavalink-logs:/opt/Lavalink/logs
@@ -50,7 +48,7 @@ services:
       start_period: 45s
 
   yt-cipher:
-    image: ghcr.io/kikkia/yt-cipher:latest
+    image: deploy-yt-cipher:latest
     container_name: bot-mae-filhas-yt-cipher
     restart: unless-stopped
     mem_limit: 512m

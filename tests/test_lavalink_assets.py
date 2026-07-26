@@ -18,6 +18,7 @@ class LavalinkAssetsTests(unittest.TestCase):
         self.assertIn("127.0.0.1:5433:5432", compose)
         self.assertIn("postgres-data:/var/lib/postgresql/data", compose)
         self.assertIn("POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password", compose)
+        self.assertIn("image: deploy-yt-cipher:latest", compose)
         self.assertIn("127.0.0.1:2333:2333", compose)
         self.assertIn("127.0.0.1:8001:8001", compose)
         self.assertIn("youtube-plugin:1.18.1", config)
@@ -31,6 +32,7 @@ class LavalinkAssetsTests(unittest.TestCase):
         self.assertIn('password: "${LAVALINK_PASSWORD}"', config)
         self.assertIn('password: "${YT_CIPHER_PASSWORD}"', config)
         self.assertNotIn("YOUTUBE_OAUTH_REFRESH_TOKEN", config)
+        self.assertNotIn("SPOTIFY_CLIENT_SECRET", config)
         self.assertIn("oauth:\n      enabled: false", config)
 
 

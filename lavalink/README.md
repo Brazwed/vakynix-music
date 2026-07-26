@@ -7,6 +7,10 @@ This directory runs the isolated runtime required by the music bots:
 - yt-cipher on `127.0.0.1:8001`
 - YouTube Source plugin downloaded by Lavalink at startup
 
+Spotify credentials belong only in the root `.env`: the mother resolves Spotify
+metadata and sends YouTube searches to the child. Lavalink does not load Spotify
+directly in this architecture.
+
 The services are intentionally bound to loopback. The child worker connects with
 `FILHO_LAVALINK_HOST=127.0.0.1`, `FILHO_LAVALINK_PORT=2333`, and the same value
 for `FILHO_LAVALINK_PASSWORD` and `LAVALINK_PASSWORD`.

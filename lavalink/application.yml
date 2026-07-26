@@ -39,10 +39,6 @@ lavalink:
       repository: "https://maven.lavalink.dev/releases"
 
 plugins:
-  spotify:
-    clientId: "${SPOTIFY_CLIENT_ID:}"
-    clientSecret: "${SPOTIFY_CLIENT_SECRET:}"
-    countryCode: "US"
   youtube:
     enabled: true
     allowSearch: true
