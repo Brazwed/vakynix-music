@@ -53,7 +53,7 @@ plugins:
     # OAuth refresh tokens stay out of versioned configuration. Add one locally
     # only when needed; the YouTube plugin does not support env interpolation.
     oauth:
-      enabled: false
+      enabled: true
     remoteCipher:
       url: "http://yt-cipher:8001"
       password: "${YT_CIPHER_PASSWORD}"

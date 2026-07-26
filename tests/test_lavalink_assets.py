@@ -34,7 +34,7 @@ class LavalinkAssetsTests(unittest.TestCase):
         self.assertIn('password: "${YT_CIPHER_PASSWORD}"', config)
         self.assertNotIn("YOUTUBE_OAUTH_REFRESH_TOKEN", config)
         self.assertNotIn("SPOTIFY_CLIENT_SECRET", config)
-        self.assertIn("oauth:\n      enabled: false", config)
+        self.assertIn("oauth:\n      enabled: true", config)
 
 
 if __name__ == "__main__":
