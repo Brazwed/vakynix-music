@@ -1,24 +1,47 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vakynix-postgree-music
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "1.0"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vakynix_music}
+      POSTGRES_USER: ${POSTGRES_USER:-vakynix_music}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    secrets:
+      - postgres_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4-alpine
     container_name: bot-mae-filhas-lavalink
     restart: unless-stopped
-    mem_limit: 1g
+    mem_limit: 3g
     cpus: "2.0"
     ports:
       - "127.0.0.1:2333:2333"
     environment:
       LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:?LAVALINK_PASSWORD must be set in .env}
       YT_CIPHER_PASSWORD: ${YT_CIPHER_PASSWORD:?YT_CIPHER_PASSWORD must be set in .env}
-      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
-      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/opt/Lavalink/youtube-oauth.yml
     volumes:
       - ./application.yml:/opt/Lavalink/application.yml:ro
+      - ./.secrets/youtube-oauth.yml:/opt/Lavalink/youtube-oauth.yml:ro
       - lavalink-logs:/opt/Lavalink/logs
       - lavalink-plugins:/opt/Lavalink/plugins
     depends_on:
       yt-cipher:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider --header \"Authorization: $$LAVALINK_PASSWORD\" http://localhost:2333/v4/info"]
       interval: 15s
@@ -27,10 +50,10 @@ services:
       start_period: 45s
 
   yt-cipher:
-    image: ghcr.io/kikkia/yt-cipher:latest
+    image: deploy-yt-cipher:latest
     container_name: bot-mae-filhas-yt-cipher
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 1g
     cpus: "1.0"
     environment:
       API_TOKEN: ${YT_CIPHER_PASSWORD:?YT_CIPHER_PASSWORD must be set in .env}
@@ -38,13 +61,12 @@ services:
       PORT: "8001"
     ports:
       - "127.0.0.1:8001:8001"
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8001/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
 
 volumes:
+  postgres-data:
   lavalink-logs:
   lavalink-plugins:
+
+secrets:
+  postgres_password:
+    file: ./.secrets/postgres_password

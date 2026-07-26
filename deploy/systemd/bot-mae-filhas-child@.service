@@ -7,10 +7,10 @@ Requires=bot-mae-filhas-mae.service
 [Service]
 Type=simple
 User=hermes
-WorkingDirectory=/data/bot-mae-filhas
-EnvironmentFile=/data/bot-mae-filhas/.env
+WorkingDirectory=/data/vakynix-music
+EnvironmentFile=/data/vakynix-music/.env
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/usr/bin/python3 filhas/main.py %i
+ExecStart=/data/vakynix-music/.venv/bin/python filhas/main.py %i
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal

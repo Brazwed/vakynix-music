@@ -21,13 +21,16 @@ cogs de moderacao, filtros, IA, painel ou configuracao original com segredos.
    `secret` por um segredo HMAC aleatorio, unico e com pelo menos 32 caracteres
    para cada filha. Configure os tokens das filhas no ambiente usando os nomes
    em `discord_token_env`.
-4. Inicie a mae primeiro: `python mae/main.py`. Ela cria ou atualiza o schema
+4. Inicie o runtime isolado em `lavalink/`, incluindo PostgreSQL na porta local
+   `5433`. Configure `DATABASE_URL` da mae para esse banco, por exemplo
+   `postgresql://vakynix_music:<senha>@127.0.0.1:5433/vakynix_music`.
+5. Inicie a mae primeiro: `python mae/main.py`. Ela cria ou atualiza o schema
    de musica antes de qualquer worker registrar health.
-5. Inicie uma filha por vez, por exemplo: `python filhas/main.py miku`.
+6. Inicie uma filha por vez, por exemplo: `python filhas/main.py miku`.
 
 ## Audio Runtime
 
-Antes das filhas, suba o runtime em `lavalink/` conforme o
+Antes das filhas, suba o runtime isolado em `lavalink/` conforme o
 [`README`](./lavalink/README.md). O compose mantem Lavalink e yt-cipher em
 loopback, e os workers usam `FILHO_LAVALINK_HOST=127.0.0.1` e porta `2333`.
 

@@ -39,10 +39,6 @@ lavalink:
       repository: "https://maven.lavalink.dev/releases"
 
 plugins:
-  spotify:
-    clientId: "${SPOTIFY_CLIENT_ID:}"
-    clientSecret: "${SPOTIFY_CLIENT_SECRET:}"
-    countryCode: "US"
   youtube:
     enabled: true
     allowSearch: true
@@ -57,7 +53,7 @@ plugins:
     # OAuth refresh tokens stay out of versioned configuration. Add one locally
     # only when needed; the YouTube plugin does not support env interpolation.
     oauth:
-      enabled: false
+      enabled: true
     remoteCipher:
       url: "http://yt-cipher:8001"
       password: "${YT_CIPHER_PASSWORD}"
