@@ -14,6 +14,18 @@ import aiohttp
 class SpotifyResolveError(RuntimeError):
     pass
 
+
+def spotify_error_message(exc: SpotifyResolveError) -> str:
+    detail = str(exc).lower()
+    if "http 404" in detail:
+        return "O link do Spotify nao foi encontrado. Verifique o link e tente novamente."
+    if "limitou temporariamente" in detail:
+        return str(exc)
+    if "demorou para responder" in detail:
+        return "O Spotify demorou para responder. Tente novamente em instantes."
+    return "Nao foi possivel resolver esse link do Spotify. Verifique o link e tente novamente."
+
+
 @dataclass(frozen=True)
 class ResolvedSpotifyTrack:
     provider: str = 'spotify'
@@ -95,26 +107,35 @@ async def _get_token(
         auth = aiohttp.BasicAuth(cid, secret)
         try:
             async with _spotify_session(session) as http_session:
-                async with http_session.post(
-                    'https://accounts.spotify.com/api/token',
-                    data={'grant_type': 'client_credentials'},
-                    auth=auth,
-                    timeout=_spotify_timeout(),
-                ) as resp:
-                    if resp.status != 200:
-                        text = await resp.text()
-                        raise SpotifyResolveError(f'Token request failed: HTTP {resp.status} {text[:200]}')
-                    data = await resp.json()
-                    token = data['access_token']
-                    if not isinstance(token, str) or not token:
-                        raise SpotifyResolveError('Spotify nao retornou access_token valido')
-                    try:
-                        expires_in = max(1, int(data.get('expires_in', 3600)))
-                    except (TypeError, ValueError):
-                        expires_in = 3600
-                    _TOKEN_CACHE['access_token'] = token
-                    _TOKEN_CACHE['expires_at'] = time.time() + expires_in
-                    return token
+                for rate_limit_attempt in range(2):
+                    async with http_session.post(
+                        'https://accounts.spotify.com/api/token',
+                        data={'grant_type': 'client_credentials'},
+                        auth=auth,
+                        timeout=_spotify_timeout(),
+                    ) as resp:
+                        if resp.status == 429:
+                            retry_after = _retry_after_seconds(resp.headers.get("Retry-After"))
+                            if rate_limit_attempt == 0:
+                                await asyncio.sleep(retry_after)
+                                continue
+                            raise SpotifyResolveError(
+                                f"Spotify limitou temporariamente as requisicoes. Tente novamente em {retry_after} segundos."
+                            )
+                        if resp.status != 200:
+                            text = await resp.text()
+                            raise SpotifyResolveError(f'Token request failed: HTTP {resp.status} {text[:200]}')
+                        data = await resp.json()
+                        token = data['access_token']
+                        if not isinstance(token, str) or not token:
+                            raise SpotifyResolveError('Spotify nao retornou access_token valido')
+                        try:
+                            expires_in = max(1, int(data.get('expires_in', 3600)))
+                        except (TypeError, ValueError):
+                            expires_in = 3600
+                        _TOKEN_CACHE['access_token'] = token
+                        _TOKEN_CACHE['expires_at'] = time.time() + expires_in
+                        return token
         except SpotifyResolveError:
             raise
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, TypeError, ValueError) as exc:

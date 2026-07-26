@@ -21,7 +21,7 @@ from typing import Any
 
 import aiohttp
 from kernel.spotify_urls import is_spotify_url, is_valid_spotify_play_url
-from music.spotify_resolver import resolve_spotify_async, SpotifyResolveError
+from music.spotify_resolver import resolve_spotify_async, SpotifyResolveError, spotify_error_message
 
 from kernel.database import (
     bind_music_session,
@@ -56,17 +56,6 @@ from kernel.protocol import (
 )
 
 _log = logging.getLogger(__name__)
-
-
-def _spotify_user_error(exc: SpotifyResolveError) -> str:
-    detail = str(exc).lower()
-    if "http 404" in detail:
-        return "O link do Spotify nao foi encontrado. Verifique o link e tente novamente."
-    if "limitou temporariamente" in detail:
-        return str(exc)
-    if "demorou para responder" in detail:
-        return "O Spotify demorou para responder. Tente novamente em instantes."
-    return "Nao foi possivel resolver esse link do Spotify. Verifique o link e tente novamente."
 
 
 class MusicDispatchError(RuntimeError):
@@ -323,7 +312,7 @@ class MusicDispatcher:
                     track_url = f'ytsearch:{query}'
             except SpotifyResolveError as exc:
                 _log.warning('spotify resolve falhou: %s', exc)
-                raise MusicDispatchError(_spotify_user_error(exc)) from exc
+                raise MusicDispatchError(spotify_error_message(exc)) from exc
 
         if existing and existing.get("current_track_url"):
             return await self._enqueue(child, guild_id, channel_id, user_id, track_url, track_meta)
