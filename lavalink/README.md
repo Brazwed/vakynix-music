@@ -3,17 +3,32 @@
 This directory runs the isolated runtime required by the music bots:
 
 - PostgreSQL 16 on `127.0.0.1:5433`
-- Lavalink 4 on `127.0.0.1:2333`
+- Lavalink 4.2.2 on `127.0.0.1:2333`
 - yt-cipher on `127.0.0.1:8001`
-- YouTube Source plugin downloaded by Lavalink at startup
+- YouTube Source plugin 1.18.2, downloaded by Lavalink at startup
 
 Spotify credentials belong only in the root `.env`: the mother resolves Spotify
 metadata and sends YouTube searches to the child. Lavalink does not load Spotify
 directly in this architecture.
 
+## Configuration files
+
+There are two environment files because they configure different processes:
+
+- Root `.env`, copied from [../.env.example](../.env.example): Discord tokens,
+  Spotify credentials, PostgreSQL connection URL, and child-to-Lavalink connection.
+- `lavalink/.env`, copied from [this directory's .env.example](.env.example):
+  `LAVALINK_PASSWORD`, `YT_CIPHER_PASSWORD`, and PostgreSQL database/user names.
+- `lavalink/.secrets/postgres_password`: PostgreSQL password mounted into the
+  database container. Keep it local and restrict permissions.
+
+The child worker's `FILHO_LAVALINK_PASSWORD` must match the Lavalink server's
+`LAVALINK_PASSWORD`. The root `DATABASE_URL` must use the same PostgreSQL
+password and host port `5433` when the Python processes run directly on the host.
+
 The services are intentionally bound to loopback. The child worker connects with
-`FILHO_LAVALINK_HOST=127.0.0.1`, `FILHO_LAVALINK_PORT=2333`, and the same value
-for `FILHO_LAVALINK_PASSWORD` and `LAVALINK_PASSWORD`.
+`FILHO_LAVALINK_HOST=127.0.0.1`, `FILHO_LAVALINK_PORT=2333`, and the matching
+password variables.
 
 ## Setup
 
@@ -26,15 +41,24 @@ for `FILHO_LAVALINK_PASSWORD` and `LAVALINK_PASSWORD`.
    ignored by Git. It must be readable by the Lavalink container user (UID 322)
    with mode `600`.
 4. Configure the root `DATABASE_URL` with that PostgreSQL password and local port
-   `5433`, then set the matching `FILHO_LAVALINK_PASSWORD` in that same root
-   `.env` used by each child.
+   `5433`, then set the matching `FILHO_LAVALINK_PASSWORD` in the root `.env`.
 5. Start the stack from this directory with `docker compose --env-file .env up -d`.
 6. Start the mother, then each child worker.
 
 No JAR or plugin binary is copied from the original project. The official Docker
-image provides Lavalink, and `application.yml` resolves the plugins from Maven.
-This avoids carrying binaries or credentials into this extracted project.
+image provides Lavalink, and `application.yml` resolves the plugin from Maven.
+The YouTube OAuth refresh token is deliberately not copied; add a local token only
+if OAuth is required.
+
+## Version policy
+
+Lavalink is pinned to the `4.2.2-alpine` image tag and the YouTube Source plugin
+is pinned to `1.18.2`. Verify release notes and run an audio smoke test before
+changing either version. The current yt-cipher image reference is still a local
+`deploy-yt-cipher:latest` tag; its source/build provenance is not declared in
+this Compose file, so that image is a remaining reproducibility gap to resolve
+before treating the runtime as fully pinned.
 
 The audio settings, source clients, filters, buffering, remote cipher, metrics,
-and request logging mirror the VPS configuration. Its YouTube OAuth refresh token
-is deliberately not copied; add a local token only if OAuth is required.
+and request logging mirror the VPS configuration. OAuth credentials are never
+stored in versioned configuration.
