@@ -40,3 +40,12 @@ jobs:
           mkdir -p .secrets
           touch .env .secrets/postgres_password .secrets/youtube-oauth.yml
           docker compose --env-file .env config --quiet
+      - name: Build pinned yt-cipher image
+        if: matrix.python-version == '3.12'
+        working-directory: lavalink
+        env:
+          LAVALINK_PASSWORD: ci-validation-password
+          YT_CIPHER_PASSWORD: ci-validation-cipher
+          POSTGRES_DB: vakynix_music
+          POSTGRES_USER: vakynix_music
+        run: docker compose --env-file .env build yt-cipher
