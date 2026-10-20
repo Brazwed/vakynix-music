@@ -1,0 +1,11 @@
+[
+  {
+    "id": "miku",
+    "display_name": "Miku",
+    "application_id": "",
+    "host": "child-miku",
+    "port": 8002,
+    "secret": "REPLACE_WITH_A_UNIQUE_RANDOM_HMAC_SECRET_OF_32_CHARS_MINIMUM",
+    "discord_token_env": "MIKU_DISCORD_TOKEN"
+  }
+]
