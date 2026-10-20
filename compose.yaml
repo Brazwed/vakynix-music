@@ -67,6 +67,7 @@ services:
       FILHO_LAVALINK_HOST: lavalink
       FILHO_LAVALINK_PORT: "2333"
       FILHO_LAVALINK_PASSWORD: ${LAVALINK_PASSWORD}
+      ALLOW_INSECURE_CHILD_HTTP: "1"
     volumes:
       - ./data/music_children.json:/app/data/music_children.json:ro
     depends_on:
