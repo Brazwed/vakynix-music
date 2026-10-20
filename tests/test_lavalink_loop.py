@@ -1,8 +1,17 @@
 import asyncio
+import sys
 import unittest
 from unittest.mock import patch
 
+# filhas.main adds its application folders to sys.path for direct execution.
+# Restore discovery's path after import so shared/music modules resolve correctly
+# in the rest of the test suite.
+_original_path = list(sys.path)
 from filhas.main import _lavalink_loop
+sys.path[:] = _original_path
+for _module_name in list(sys.modules):
+    if _module_name == "music" or _module_name.startswith("music."):
+        sys.modules.pop(_module_name, None)
 
 
 class _ClosedClient:
