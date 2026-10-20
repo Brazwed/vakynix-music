@@ -53,11 +53,15 @@ if OAuth is required.
 ## Version policy
 
 Lavalink is pinned to the `4.2.2-alpine` image tag and the YouTube Source plugin
-is pinned to `1.18.2`. Verify release notes and run an audio smoke test before
-changing either version. The current yt-cipher image reference is still a local
-`deploy-yt-cipher:latest` tag; its source/build provenance is not declared in
-this Compose file, so that image is a remaining reproducibility gap to resolve
-before treating the runtime as fully pinned.
+is pinned to `1.18.2`. The yt-cipher source context is pinned to upstream commit
+`1e1fd8e2f34ca90cf23545be72e46307bd3d3d2a` and built locally as
+`deploy-yt-cipher:1e1fd8e`; the Compose service uses the upstream-supported
+`OVERRIDE_PLAYER_VARIANT=IAS` setting.
+
+The upstream yt-cipher Dockerfile still uses the moving `denoland/deno:latest`
+base image, so the build is not fully reproducible yet. PostgreSQL remains on the
+`postgres:16-alpine` patch-floating tag. Verify release notes and run an audio
+smoke test before changing runtime versions.
 
 The audio settings, source clients, filters, buffering, remote cipher, metrics,
 and request logging mirror the VPS configuration. OAuth credentials are never
