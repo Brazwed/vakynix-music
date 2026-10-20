@@ -41,7 +41,6 @@ def read_env(path):
 env = read_env(Path(".env"))
 required = [
     "DISCORD_TOKEN",
-    "APP_ID",
     "POSTGRES_PASSWORD",
     "LAVALINK_PASSWORD",
     "YT_CIPHER_PASSWORD",
