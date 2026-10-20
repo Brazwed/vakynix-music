@@ -23,7 +23,7 @@ services:
       start_period: 15s
 
   lavalink:
-    image: ghcr.io/lavalink-devs/lavalink:4-alpine
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2-alpine
     container_name: bot-mae-filhas-lavalink
     restart: unless-stopped
     mem_limit: 3g
@@ -50,14 +50,19 @@ services:
       start_period: 45s
 
   yt-cipher:
-    image: deploy-yt-cipher:latest
+    # Pin the upstream source revision instead of relying on a prebuilt :latest image.
+    # The upstream Dockerfile still uses a moving denoland/deno:latest base image.
+    image: deploy-yt-cipher:1e1fd8e
+    build:
+      context: https://github.com/kikkia/yt-cipher.git#1e1fd8e2f34ca90cf23545be72e46307bd3d3d2a
+      dockerfile: Dockerfile
     container_name: bot-mae-filhas-yt-cipher
     restart: unless-stopped
     mem_limit: 1g
     cpus: "1.0"
     environment:
       API_TOKEN: ${YT_CIPHER_PASSWORD:?YT_CIPHER_PASSWORD must be set in .env}
-      OVERRIDE_SCRIPT_VARIANT: "IAS"
+      OVERRIDE_PLAYER_VARIANT: "IAS"
       PORT: "8001"
     ports:
       - "127.0.0.1:8001:8001"
