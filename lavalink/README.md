@@ -63,6 +63,29 @@ base image, so the build is not fully reproducible yet. PostgreSQL remains on th
 `postgres:16-alpine` patch-floating tag. Verify release notes and run an audio
 smoke test before changing runtime versions.
 
+## Rollback procedure
+
+Before a production update, record the deployed Git commit and the exact image
+references/digests currently running. A mutable tag such as `4-alpine` is not
+sufficient to identify the old image after the fact.
+
+If playback regresses:
+
+1. Stop the mother and child workers so they do not keep issuing playback requests.
+2. Restore the last known-good application commit/configuration using your normal
+   deployment procedure. Keep the prior Lavalink image digest and yt-cipher image
+   available; do not assume a moving tag still points to the same image.
+3. From this directory, recreate only the audio services with the restored config:
+   `docker compose --env-file .env up -d --force-recreate lavalink yt-cipher`.
+4. Wait for the Lavalink health check to pass, then start the mother and one child
+   and verify a short YouTube playback before bringing the remaining children back.
+5. Do **not** run `docker compose down -v` or remove `postgres-data`; the rollback
+   must preserve the music database and queue/session history.
+
+This is a runbook, not proof that rollback has been exercised. The actual rollback
+test remains pending until a controlled deployment can verify the previous image
+references and successful playback.
+
 The audio settings, source clients, filters, buffering, remote cipher, metrics,
 and request logging mirror the VPS configuration. OAuth credentials are never
 stored in versioned configuration.
