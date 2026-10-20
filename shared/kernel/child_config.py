@@ -143,7 +143,11 @@ def validate_child_transport(
     prefix = f"filha {child_id!r}: " if child_id else ""
     if _is_unspecified_destination_host(effective_host):
         raise ValueError(f"{prefix}host de destino wildcard nao e permitido para child endpoint")
-    if effective_scheme == "http" and not is_loopback_child_host(effective_host):
+    if (
+        effective_scheme == "http"
+        and not is_loopback_child_host(effective_host)
+        and os.getenv("ALLOW_INSECURE_CHILD_HTTP", "0") != "1"
+    ):
         raise ValueError(
             f"{prefix}http para host nao-loopback rejeitado; use https ou tunel local/loopback"
         )
@@ -156,7 +160,10 @@ def validate_child_listener(host: str, port: int) -> int:
     the worker itself only serves plaintext HTTP.
     """
     normalized_port = _parse_port(port, field="porta da filha")
-    if not is_loopback_child_host(host):
+    if (
+        not is_loopback_child_host(host)
+        and os.getenv("ALLOW_NON_LOOPBACK_CHILD_LISTENER", "0") != "1"
+    ):
         raise ValueError("a filha deve escutar apenas em host loopback; use um proxy HTTPS para acesso remoto")
     return normalized_port
 
