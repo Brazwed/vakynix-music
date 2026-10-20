@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CHILDREN_JSON_PATH = _PROJECT_ROOT / "data" / "music_children.json"
+CHILDREN_JSON_PATH = Path(os.getenv("MUSIC_CHILDREN_CONFIG_PATH", str(_PROJECT_ROOT / "data" / "music_children.json")))
 
 _PLACEHOLDER_SECRET_VALUES = {"changeme", "change-me", "placeholder", "secret", "test"}
 _MIN_CHILD_SECRET_LENGTH = 32
