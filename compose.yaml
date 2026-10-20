@@ -105,9 +105,7 @@ services:
 
 networks:
   backend:
-    internal: true
   audio:
-    internal: true
 
 volumes:
   postgres-data:
