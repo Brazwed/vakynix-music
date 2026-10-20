@@ -42,7 +42,7 @@ sh scripts/validate-config.sh
 docker compose --profile children up -d --build
 ~~~
 
-O primeiro build baixa a imagem do yt-cipher a partir de uma revisão fixada do upstream e pode demorar. A configuração padrão inicia a mãe e uma filha (miku). O PostgreSQL, Lavalink e yt-cipher ficam em redes Docker internas, sem portas publicadas no host.
+O primeiro build baixa a imagem do yt-cipher a partir de uma revisão fixada do upstream e pode demorar. A configuração padrão inicia a mãe e uma filha (miku). PostgreSQL, Lavalink, yt-cipher e os workers usam redes privadas do Compose, sem portas publicadas no host; os containers mantêm saída de rede para Discord e serviços de áudio.
 
 ### 4. Verificar e consultar logs
 
