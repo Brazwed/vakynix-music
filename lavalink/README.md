@@ -1,40 +1,41 @@
 # Lavalink Runtime
 
-This directory runs the isolated runtime required by the music bots:
+O runtime de áudio é parte do Compose unificado na raiz do repositório. Para uma instalação nova, siga o [quickstart principal](../README.md) e execute os comandos na raiz do projeto:
 
-- PostgreSQL 16 on `127.0.0.1:5433`
-- Lavalink 4 on `127.0.0.1:2333`
-- yt-cipher on `127.0.0.1:8001`
-- YouTube Source plugin downloaded by Lavalink at startup
+~~~sh
+sh scripts/validate-config.sh
+docker compose --profile children up -d --build
+~~~
 
-Spotify credentials belong only in the root `.env`: the mother resolves Spotify
-metadata and sends YouTube searches to the child. Lavalink does not load Spotify
-directly in this architecture.
+O Compose raiz executa PostgreSQL, Lavalink, yt-cipher, o bot mãe e uma filha de exemplo. As redes são internas e as portas dos serviços não são publicadas no host.
 
-The services are intentionally bound to loopback. The child worker connects with
-`FILHO_LAVALINK_HOST=127.0.0.1`, `FILHO_LAVALINK_PORT=2333`, and the same value
-for `FILHO_LAVALINK_PASSWORD` and `LAVALINK_PASSWORD`.
+## Arquivos de configuração
 
-## Setup
+- **.env** na raiz: tokens Discord, senhas, credenciais Spotify opcionais e limites de recursos.
+- **lavalink/application.yml**: fontes, filtros, plugin do YouTube, remote cipher e logging.
+- **lavalink/.secrets/youtube-oauth.yml**: arquivo local opcional para OAuth do YouTube. Ele não é versionado.
+- **lavalink/.env** e **lavalink/docker-compose.yml**: configuração do Compose antigo/isolado, mantida temporariamente para compatibilidade com instalações existentes. Não misture os dois fluxos; o fluxo recomendado usa somente o Compose da raiz.
 
-1. Create `lavalink/.env` from `.env.example` with unique random passwords.
-2. Generate `lavalink/.secrets/postgres_password` on the deployment host with
-   mode `600`. Docker mounts it only into PostgreSQL; do not version or share it.
-3. After completing YouTube OAuth, store its refresh token in
-   `lavalink/.secrets/youtube-oauth.yml` using the `plugins.youtube.oauth.refreshToken`
-   YAML path. This local file is loaded as optional Spring configuration and is
-   ignored by Git. It must be readable by the Lavalink container user (UID 322)
-   with mode `600`.
-4. Configure the root `DATABASE_URL` with that PostgreSQL password and local port
-   `5433`, then set the matching `FILHO_LAVALINK_PASSWORD` in that same root
-   `.env` used by each child.
-5. Start the stack from this directory with `docker compose --env-file .env up -d`.
-6. Start the mother, then each child worker.
+O valor de **FILHO_LAVALINK_PASSWORD** precisa corresponder a **LAVALINK_PASSWORD**. **YT_CIPHER_PASSWORD** deve ser um segredo diferente. Gere valores seguros, por exemplo com **openssl rand -hex 32**.
 
-No JAR or plugin binary is copied from the original project. The official Docker
-image provides Lavalink, and `application.yml` resolves the plugins from Maven.
-This avoids carrying binaries or credentials into this extracted project.
+## OAuth do YouTube
 
-The audio settings, source clients, filters, buffering, remote cipher, metrics,
-and request logging mirror the VPS configuration. Its YouTube OAuth refresh token
-is deliberately not copied; add a local token only if OAuth is required.
+OAuth é opcional. Se necessário, configure o refresh token no arquivo local **lavalink/.secrets/youtube-oauth.yml**, usando o caminho YAML **plugins.youtube.oauth.refreshToken**. Não compartilhe nem versione esse arquivo. O container Lavalink carrega esse arquivo como configuração Spring adicional opcional.
+
+## Logs e diagnóstico
+
+Na raiz do projeto:
+
+~~~sh
+docker compose ps
+docker compose logs --tail=100 postgres lavalink yt-cipher
+docker compose logs --tail=100 mother child-miku
+~~~
+
+O healthcheck do PostgreSQL usa pg_isready. O healthcheck do Lavalink consulta o endpoint v4/info com a senha de autorização. Se o Lavalink não ficar saudável, consulte primeiro seus logs e os do yt-cipher.
+
+## Dados e rollback
+
+O banco usa o volume nomeado **postgres-data**. Parar ou recriar os serviços não remove o volume. **Não execute docker compose down -v** se precisar preservar o banco. Antes de atualizações de áudio em produção, registre as referências/digests das imagens em uso e siga o runbook de rollback descrito no histórico de manutenção do projeto.
+
+A configuração válida e os healthchecks não comprovam reprodução real. Login Discord, busca e reprodução YouTube, playlists, OAuth e rollback ainda exigem validação em ambiente de implantação.
