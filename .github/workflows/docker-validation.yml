@@ -1,0 +1,57 @@
+name: Docker configuration validation
+
+on:
+  push:
+    branches: [main, "infrastructure/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+      - name: Prepare safe CI-only configuration
+        run: |
+          cp .env.example .env
+          python - <<'PY'
+          from pathlib import Path
+          values = {
+              "DISCORD_TOKEN": "ci-discord-token",
+              "POSTGRES_PASSWORD": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "LAVALINK_PASSWORD": "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "FILHO_LAVALINK_PASSWORD": "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "YT_CIPHER_PASSWORD": "2123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "MIKU_DISCORD_TOKEN": "ci-child-discord-token",
+          }
+          path = Path(".env")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          for key, value in values.items():
+              prefix = key + "="
+              lines = [prefix + value if line.startswith(prefix) else line for line in lines]
+          path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          config_path = Path("data/music_children.docker.example.json")
+          config = config_path.read_text(encoding="utf-8").replace(
+              "REPLACE_WITH_A_UNIQUE_RANDOM_HMAC_SECRET_OF_32_CHARS_MINIMUM",
+              "3123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          )
+          Path("data/music_children.json").write_text(config, encoding="utf-8")
+          PY
+          mkdir -p lavalink/.secrets
+          touch lavalink/.secrets/youtube-oauth.yml
+      - name: Validate environment and Compose
+        run: sh scripts/validate-config.sh
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Compile application modules
+        run: python -m compileall -q mae filhas shared
