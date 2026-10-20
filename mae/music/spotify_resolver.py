@@ -105,7 +105,6 @@ async def _get_token(
         if not cid or not secret:
             raise SpotifyResolveError('SPOTIFY_CLIENT_ID e SPOTIFY_CLIENT_SECRET devem ser configurados no .env')
         # aiohttp.BasicAuth is deprecated in 3.14 and removed in aiohttp 4.
-        # encode_basic_auth returns the complete Authorization header value.
         auth_header = aiohttp.encode_basic_auth(cid, secret)
         try:
             async with _spotify_session(session) as http_session:
@@ -221,3 +220,78 @@ async def _api_get_pages(
             return items
         if not isinstance(next_value, str) or not next_value.startswith(f"{_SPOTIFY_API_BASE}/"):
             raise SpotifyResolveError("Spotify retornou pagina seguinte invalida")
+        next_path = next_value
+    raise SpotifyResolveError("Album do Spotify excede o limite de paginas")
+
+async def resolve_spotify_track(
+    url: str,
+    session: aiohttp.ClientSession | None = None,
+) -> ResolvedSpotifyTrack:
+    match = re.search(r'(?:open\.spotify\.com/(?:intl-[a-z]{2}/)?track/|spotify:track:)([a-zA-Z0-9]+)', url)
+    if not match:
+        raise SpotifyResolveError(f'URL de track invalida: {url}')
+    track_id = match.group(1)
+    data = await _api_get(f'tracks/{track_id}', session)
+    track_url = data.get('external_urls', {}).get('spotify') or f'https://open.spotify.com/track/{track_id}'
+    images = data.get('album', {}).get('images', [])
+    return ResolvedSpotifyTrack(
+        track_url=track_url,
+        title=data.get('name') or 'Sem titulo',
+        artist=(data.get('artists') or [{}])[0].get('name'),
+        album=(data.get('album') or {}).get('name'),
+        duration_ms=data.get('duration_ms'),
+        thumbnail=images[0].get('url') if images else None,
+    )
+
+async def resolve_spotify_album(
+    url: str,
+    session: aiohttp.ClientSession | None = None,
+    *,
+    max_tracks: int = _MAX_SPOTIFY_TRACKS,
+) -> list[ResolvedSpotifyTrack]:
+    match = re.search(r'(?:open\.spotify\.com/(?:intl-[a-z]{2}/)?album/|spotify:album:)([a-zA-Z0-9]+)', url)
+    if not match:
+        raise SpotifyResolveError(f'URL de album invalida: {url}')
+    album_id = match.group(1)
+    tracks = await _api_get_pages(
+        f"albums/{album_id}/tracks?limit=50",
+        session,
+        max_items=max_tracks,
+    )
+    result = []
+    for t in tracks:
+        track_id = t.get("id")
+        if not isinstance(track_id, str) or not track_id:
+            continue
+        images = t.get('album', {}).get('images', []) if t.get('album') else []
+        result.append(ResolvedSpotifyTrack(
+            track_url=t.get('external_urls', {}).get('spotify') or f'https://open.spotify.com/track/{track_id}',
+            title=t.get('name') or 'Sem titulo',
+            artist=(t.get('artists') or [{}])[0].get('name'),
+            album=None,
+            duration_ms=t.get('duration_ms'),
+            thumbnail=images[0].get('url') if images else None,
+        ))
+    if not result:
+        raise SpotifyResolveError("Album do Spotify nao possui faixas disponiveis")
+    return result
+
+async def resolve_spotify_async(
+    url: str,
+    session: aiohttp.ClientSession | None = None,
+    *,
+    max_tracks: int = _MAX_SPOTIFY_TRACKS,
+) -> list[ResolvedSpotifyTrack]:
+    try:
+        url_clean = url.split('?')[0]
+        url_clean = re.sub(r'/intl-[a-z]{2}/', '/', url_clean)
+        if '/track/' in url_clean or url_clean.startswith('spotify:track:'):
+            track = await resolve_spotify_track(url_clean, session)
+            return [track] if track else []
+        if '/album/' in url_clean or url_clean.startswith('spotify:album:'):
+            return await resolve_spotify_album(url_clean, session, max_tracks=max_tracks)
+        raise SpotifyResolveError(f'Tipo de URL Spotify nao suportado: {url}')
+    except SpotifyResolveError:
+        raise
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SpotifyResolveError(f'Resposta invalida do Spotify: {exc}') from exc
