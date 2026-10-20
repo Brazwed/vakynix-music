@@ -68,8 +68,9 @@ services:
       FILHO_LAVALINK_PORT: "2333"
       FILHO_LAVALINK_PASSWORD: ${LAVALINK_PASSWORD}
       ALLOW_INSECURE_CHILD_HTTP: "1"
-    volumes:
-      - ./data/music_children.json:/app/data/music_children.json:ro
+      MUSIC_CHILDREN_CONFIG_PATH: /run/secrets/music_children_config
+    secrets:
+      - music_children_config
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,8 +93,9 @@ services:
       FILHO_PORT: "8002"
       ALLOW_NON_LOOPBACK_CHILD_LISTENER: "1"
       ALLOW_INSECURE_CHILD_HTTP: "1"
-    volumes:
-      - ./data/music_children.json:/app/data/music_children.json:ro
+      MUSIC_CHILDREN_CONFIG_PATH: /run/secrets/music_children_config
+    secrets:
+      - music_children_config
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,3 +113,7 @@ volumes:
   postgres-data:
   lavalink-logs:
   lavalink-plugins:
+
+secrets:
+  music_children_config:
+    file: ./data/music_children.json
