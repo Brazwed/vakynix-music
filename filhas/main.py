@@ -161,6 +161,8 @@ async def _lavalink_loop(
                         logger.debug(f"evento Lavalink: {event_type}")
                 if stop.is_set():
                     break
+            if not stop.is_set():
+                raise ConnectionError("Lavalink websocket encerrou inesperadamente")
         except asyncio.CancelledError:
             return
         except Exception as exc:

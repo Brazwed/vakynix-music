@@ -93,6 +93,7 @@ services:
       FILHO_PORT: "8002"
       ALLOW_NON_LOOPBACK_CHILD_LISTENER: "1"
       ALLOW_INSECURE_CHILD_HTTP: "1"
+      FILHO_LAVALINK_ALLOW_PLAINTEXT: "1"
       MUSIC_CHILDREN_CONFIG_PATH: /run/secrets/music_children_config
     secrets:
       - music_children_config

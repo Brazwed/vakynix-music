@@ -47,13 +47,15 @@ class FakeSession:
     def __init__(self, responses: list[FakeResponse]) -> None:
         self.responses = responses
         self.calls = 0
+        self.last_post_kwargs: dict = {}
 
     def get(self, *_args, **_kwargs) -> FakeResponse:
         self.calls += 1
         return self.responses.pop(0)
 
-    def post(self, *_args, **_kwargs) -> FakeResponse:
+    def post(self, *_args, **kwargs) -> FakeResponse:
         self.calls += 1
+        self.last_post_kwargs = kwargs
         return self.responses.pop(0)
 
 
@@ -126,4 +128,9 @@ class SpotifyResolverTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual("new-token", token)
         self.assertEqual(2, session.calls)
+        self.assertEqual(
+            aiohttp.BasicAuth("client", "secret").encode(),
+            session.last_post_kwargs["headers"]["Authorization"],
+        )
+        self.assertNotIn("auth", session.last_post_kwargs)
         sleep.assert_awaited_once_with(3)

@@ -13,14 +13,34 @@ O Compose raiz executa PostgreSQL, Lavalink, yt-cipher, o bot mãe e uma filha d
 
 - **.env** na raiz: tokens Discord, senhas, credenciais Spotify opcionais e limites de recursos.
 - **lavalink/application.yml**: fontes, filtros, plugin do YouTube, remote cipher e logging.
-- **lavalink/.secrets/youtube-oauth.yml**: arquivo local opcional para OAuth do YouTube. Ele não é versionado.
-- **lavalink/.env** e **lavalink/docker-compose.yml**: configuração do Compose antigo/isolado, mantida temporariamente para compatibilidade com instalações existentes. Não misture os dois fluxos; o fluxo recomendado usa somente o Compose da raiz.
+- **lavalink/.secrets/youtube-oauth.yml**: arquivo local opcional para OAuth do YouTube. Não versione este arquivo.
+- **lavalink/.env** e **lavalink/docker-compose.yml**: configuração do Compose antigo/isolado, mantida para compatibilidade com execuções diretas no host. O fluxo padrão e recomendado usa o Compose da raiz.
 
-O valor de **FILHO_LAVALINK_PASSWORD** precisa corresponder a **LAVALINK_PASSWORD**. **YT_CIPHER_PASSWORD** deve ser um segredo diferente. Gere valores seguros, por exemplo com **openssl rand -hex 32**.
+O valor de **FILHO_LAVALINK_PASSWORD** precisa corresponder a **LAVALINK_PASSWORD**. **YT_CIPHER_PASSWORD** deve ser um segredo diferente. Gere valores seguros, por exemplo com `openssl rand -hex 32`.
 
 ## OAuth do YouTube
 
-OAuth é opcional. Se necessário, configure o refresh token no arquivo local **lavalink/.secrets/youtube-oauth.yml**, usando o caminho YAML **plugins.youtube.oauth.refreshToken**. Não compartilhe nem versione esse arquivo. O container Lavalink carrega esse arquivo como configuração Spring adicional opcional.
+OAuth é opcional. Se necessário, configure o refresh token no arquivo local **lavalink/.secrets/youtube-oauth.yml**, usando o caminho YAML `plugins.youtube.oauth.refreshToken`. O arquivo deve ter permissão de leitura (`chmod 644`) para que o usuário não-root do container Lavalink (UID 322) consiga lê-lo. O container carrega esse arquivo como configuração Spring adicional opcional (`SPRING_CONFIG_ADDITIONAL_LOCATION`).
+
+## Política de versões fixadas
+
+- **Lavalink**: fixado na tag `4.2.2-alpine`.
+- **YouTube Source plugin**: utiliza a build snapshot `2be8e542d3f6f178e048dca565892684c2e40177` (necessária para compatibilidade com as alterações recentes do YouTube, User-Agent de TV PlayStation e cliente iOS).
+- **yt-cipher**: contexto de build fixado no commit upstream `1e1fd8e2f34ca90cf23545be72e46307bd3d3d2a`, executando com `OVERRIDE_PLAYER_VARIANT=IAS`.
+- **PostgreSQL**: `postgres:16-alpine`.
+
+## Procedimento de rollback em produção
+
+Antes de uma atualização em produção, registre o commit Git implantado e as referências/digests exatos das imagens em execução.
+
+Se houver regressão na reprodução de áudio:
+
+1. Pare a mãe e as filhas para interromper o envio de requisições de áudio.
+2. Restaure o último commit/configuração conhecido como estável.
+3. Recrie os serviços de áudio com a configuração restaurada:
+   `docker compose up -d --force-recreate lavalink yt-cipher`.
+4. Aguarde o healthcheck do Lavalink passar (`healthy`), inicie a mãe e um worker filho, e teste a reprodução de uma faixa curta no Discord.
+5. **Nunca execute `docker compose down -v`** nem remova o volume `postgres-data`, para preservar o banco de dados e o histórico de sessões e filas.
 
 ## Logs e diagnóstico
 
@@ -32,10 +52,4 @@ docker compose logs --tail=100 postgres lavalink yt-cipher
 docker compose logs --tail=100 mother child-miku
 ~~~
 
-O healthcheck do PostgreSQL usa pg_isready. O healthcheck do Lavalink consulta o endpoint v4/info com a senha de autorização. Se o Lavalink não ficar saudável, consulte primeiro seus logs e os do yt-cipher.
-
-## Dados e rollback
-
-O banco usa o volume nomeado **postgres-data**. Parar ou recriar os serviços não remove o volume. **Não execute docker compose down -v** se precisar preservar o banco. Antes de atualizações de áudio em produção, registre as referências/digests das imagens em uso e siga o runbook de rollback descrito no histórico de manutenção do projeto.
-
-A configuração válida e os healthchecks não comprovam reprodução real. Login Discord, busca e reprodução YouTube, playlists, OAuth e rollback ainda exigem validação em ambiente de implantação.
+O healthcheck do PostgreSQL usa `pg_isready`. O healthcheck do Lavalink consulta o endpoint `/v4/info` com o header `Authorization`. Se o Lavalink não ficar saudável, consulte seus logs e os do yt-cipher.

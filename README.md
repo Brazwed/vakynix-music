@@ -4,7 +4,7 @@ Subsistema de música do Vakynix, separado em bot mãe (comandos e orquestraçã
 
 ## Instalação rápida com Docker
 
-**Requisitos:** Docker Engine e Docker Compose v2 (comando docker compose). Os comandos abaixo são executados na raiz do repositório.
+**Requisitos:** Docker Engine e Docker Compose v2 (comando `docker compose`). Os comandos abaixo são executados na raiz do repositório.
 
 ### 1. Preparar os arquivos locais
 
@@ -29,7 +29,7 @@ Edite **.env** e configure:
 - **YT_CIPHER_PASSWORD**: senha aleatória diferente das demais.
 - **MIKU_DISCORD_TOKEN**: token do bot filho Miku.
 
-Gere senhas hexadecimais seguras com **openssl rand -hex 32** e use valores diferentes para PostgreSQL, Lavalink, yt-cipher e o segredo HMAC da filha. O formato hexadecimal evita caracteres que precisariam de escape dentro da URL do PostgreSQL.
+Gere senhas hexadecimais seguras com `openssl rand -hex 32` e use valores diferentes para PostgreSQL, Lavalink, yt-cipher e o segredo HMAC da filha. O formato hexadecimal evita caracteres que precisariam de escape dentro da URL do PostgreSQL.
 
 Depois, edite **data/music_children.json** e troque o campo **secret** por um segredo HMAC aleatório com pelo menos 32 caracteres. O exemplo Docker usa **host: "child-miku"** e porta **8002**; mantenha esses valores para a topologia padrão do Compose. O campo **discord_token_env** deve corresponder a uma variável definida em .env.
 
@@ -72,7 +72,7 @@ docker compose --profile children up -d --build
 docker compose --profile children down
 ~~~
 
-**Não use docker compose down -v** em uma instalação com dados que deseja preservar: isso remove volumes, incluindo o banco PostgreSQL. Antes de atualizar a infraestrutura de áudio em produção, registre as referências/digests das imagens e leia o [runbook do runtime Lavalink](./lavalink/README.md).
+**Não use `docker compose down -v`** em uma instalação com dados que deseja preservar: isso remove volumes, incluindo o banco PostgreSQL. Antes de atualizar a infraestrutura de áudio em produção, registre as referências/digests das imagens e leia o [runbook do runtime Lavalink](./lavalink/README.md).
 
 ## Adicionar outras filhas
 
@@ -101,14 +101,18 @@ O Compose inicial fornece **child-miku** como exemplo. Antes de declarar outras 
 
 ## Execução fora do Docker
 
-A execução Python direta ainda é possível, mas requer configuração manual do ambiente, banco, runtime Lavalink e cada filha. Consulte [lavalink/README.md](./lavalink/README.md) e os exemplos em **deploy/**. Para uma instalação nova, prefira o fluxo Docker acima.
+A execução Python direta ainda é possível, mas requer **Python 3.12 ou superior** (Nextcord 3.2.x requer Python 3.12+), configuração manual do ambiente, banco, runtime Lavalink e cada worker filho. Consulte [lavalink/README.md](./lavalink/README.md) e os exemplos em **deploy/**. Para uma instalação nova, prefira o fluxo Docker acima.
 
 ## Spotify e YouTube
 
-Faixas individuais e álbuns do Spotify são resolvidos pela mãe e reproduzidos pelo Lavalink como buscas no YouTube; playlists do Spotify não são aceitas neste fluxo. Links de vídeo do YouTube reproduzem uma faixa única quando incluem o rádio automático desse vídeo (list=RD<video-id>). Playlists reais continuam sendo carregadas como fila.
+Faixas individuais e álbuns do Spotify são resolvidos pela mãe e reproduzidos pelo Lavalink como buscas no YouTube; playlists do Spotify não são aceitas neste fluxo. Links de vídeo do YouTube reproduzem uma faixa única quando incluem o rádio automático desse vídeo (`list=RD<video-id>`). Playlists reais continuam sendo carregadas como fila.
+
+## Dependências e atualizações
+
+`requirements.txt` define versões mínimas e limites de compatibilidade, não um lockfile transitivo. Atualizações de dependências devem ser validadas com testes e playback real antes do deploy. A versão do plugin YouTube fica em `lavalink/application.yml`.
 
 ## Validação
 
-A validação local de configuração verifica as variáveis essenciais, a correspondência das senhas e o JSON das filhas, depois executa **docker compose config --quiet**. Os testes unitários e verificações estáticas do projeto também são executados pelo GitHub Actions.
+A validação local de configuração verifica as variáveis essenciais, a correspondência das senhas e o JSON das filhas, depois executa `docker compose config --quiet`. Os testes unitários e verificações estáticas do projeto também são executados pelo GitHub Actions.
 
 Uma configuração válida não prova login real no Discord, reprodução no YouTube, OAuth, reconexão em produção nem rollback real. Essas verificações dependem de um smoke test em ambiente de implantação.

@@ -19,10 +19,11 @@ if [ ! -f lavalink/.secrets/youtube-oauth.yml ]; then
   echo "Aviso: OAuth do YouTube não configurado; criando arquivo vazio opcional."
   mkdir -p lavalink/.secrets
   : > lavalink/.secrets/youtube-oauth.yml
-  chmod 600 lavalink/.secrets/youtube-oauth.yml
+  chmod 644 lavalink/.secrets/youtube-oauth.yml
 fi
 
-python - <<'PY'
+PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
+"$PYTHON" - <<'PY'
 import json
 import re
 import sys

@@ -104,14 +104,15 @@ async def _get_token(
         secret = os.getenv('SPOTIFY_CLIENT_SECRET', '').strip()
         if not cid or not secret:
             raise SpotifyResolveError('SPOTIFY_CLIENT_ID e SPOTIFY_CLIENT_SECRET devem ser configurados no .env')
-        auth = aiohttp.BasicAuth(cid, secret)
+        # aiohttp.BasicAuth is deprecated in 3.14 and removed in aiohttp 4.
+        auth_header = aiohttp.BasicAuth(cid, secret).encode()
         try:
             async with _spotify_session(session) as http_session:
                 for rate_limit_attempt in range(2):
                     async with http_session.post(
                         'https://accounts.spotify.com/api/token',
                         data={'grant_type': 'client_credentials'},
-                        auth=auth,
+                        headers={'Authorization': auth_header},
                         timeout=_spotify_timeout(),
                     ) as resp:
                         if resp.status == 429:
