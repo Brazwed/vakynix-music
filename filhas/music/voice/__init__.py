@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from filhas.music.voice.session import GuildVoiceSession
 from filhas.music.voice.url_utils import (
     compute_music_status,
     is_playlist_url,
@@ -13,6 +14,7 @@ from filhas.music.voice.url_utils import (
 )
 
 __all__ = [
+    "GuildVoiceSession",
     "compute_music_status",
     "is_playlist_url",
     "normalize_url",
