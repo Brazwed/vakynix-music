@@ -11,10 +11,10 @@ O Compose raiz executa PostgreSQL, Lavalink, yt-cipher, o bot mãe e uma filha d
 
 ## Arquivos de configuração
 
-- **.env** na raiz: tokens Discord, senhas, credenciais Spotify opcionais e limites de recursos.
+- **.env** na raiz: tokens Discord, senhas, credenciais Spotify opcionais e limites de recursos (memória e CPU).
+- **compose.yaml** na raiz: stack Docker Compose unificada (PostgreSQL, Lavalink, yt-cipher, mãe e filhas).
 - **lavalink/application.yml**: fontes, filtros, plugin do YouTube, remote cipher e logging.
 - **lavalink/.secrets/youtube-oauth.yml**: arquivo local opcional para OAuth do YouTube. Não versione este arquivo.
-- **lavalink/.env** e **lavalink/docker-compose.yml**: configuração do Compose antigo/isolado, mantida para compatibilidade com execuções diretas no host. O fluxo padrão e recomendado usa o Compose da raiz.
 
 O valor de **FILHO_LAVALINK_PASSWORD** precisa corresponder a **LAVALINK_PASSWORD**. **YT_CIPHER_PASSWORD** deve ser um segredo diferente. Gere valores seguros, por exemplo com `openssl rand -hex 32`.
 

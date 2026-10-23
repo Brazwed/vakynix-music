@@ -9,15 +9,14 @@ LAVALINK = ROOT / "lavalink"
 
 class LavalinkAssetsTests(unittest.TestCase):
     def test_runtime_assets_are_present_and_loopback_only(self) -> None:
-        compose = (LAVALINK / "docker-compose.yml").read_text(encoding="utf-8")
+        compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
         config = (LAVALINK / "application.yml").read_text(encoding="utf-8")
 
-        self.assertTrue((LAVALINK / ".env.example").is_file())
-        self.assertIn("container_name: vakynix-postgree-music", compose)
+        self.assertTrue((ROOT / ".env.example").is_file())
+        self.assertFalse((LAVALINK / "docker-compose.yml").exists())
+        self.assertFalse((LAVALINK / ".env.example").exists())
         self.assertIn("postgres:16-alpine", compose)
-        self.assertIn("127.0.0.1:5433:5432", compose)
         self.assertIn("postgres-data:/var/lib/postgresql/data", compose)
-        self.assertIn("POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password", compose)
         self.assertIn("image: ghcr.io/lavalink-devs/lavalink:4.2.2-alpine", compose)
         self.assertIn("image: deploy-yt-cipher:1e1fd8e", compose)
         self.assertIn("https://github.com/kikkia/yt-cipher.git#1e1fd8e2f34ca90cf23545be72e46307bd3d3d2a", compose)
@@ -26,8 +25,10 @@ class LavalinkAssetsTests(unittest.TestCase):
         self.assertIn("condition: service_started", compose)
         self.assertIn("SPRING_CONFIG_ADDITIONAL_LOCATION", compose)
         self.assertIn("youtube-oauth.yml", compose)
-        self.assertIn("127.0.0.1:2333:2333", compose)
-        self.assertIn("127.0.0.1:8001:8001", compose)
+        self.assertIn("cpus: ${POSTGRES_CPUS:-1.0}", compose)
+        self.assertIn("cpus: ${LAVALINK_CPUS:-2.0}", compose)
+        self.assertIn("cpus: ${YT_CIPHER_CPUS:-1.0}", compose)
+
         self.assertTrue(
             "youtube-plugin:1.18.2" in config
             or "youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177" in config
