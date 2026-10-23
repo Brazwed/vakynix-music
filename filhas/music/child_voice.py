@@ -46,6 +46,7 @@ from shared.kernel.database import (
 )
 from filhas.music.lavalink_client import LavalinkClient, LavalinkError, LavalinkTrack
 from filhas.music.queue_model import QueuedTrack, SessionQueue, detect_source_type
+from filhas.music.voice.session import GuildVoiceSession
 from filhas.music.voice.url_utils import (
     compute_music_status,
     is_playlist_url,
@@ -155,6 +156,7 @@ class ChildMusicController:
         self._guild_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()
         self._lock_versions: weakref.WeakKeyDictionary[asyncio.Lock, int] = weakref.WeakKeyDictionary()
         self.MAX_CONSECUTIVE_FAILURES = 10
+        self._sessions: dict[int, GuildVoiceSession] = {}
 
         self._active_guilds: set[int] = set()
         self._channel_map: dict[int, int] = {}
@@ -188,11 +190,39 @@ class ChildMusicController:
     def _to_lavalink_identifier(query: str) -> str:
         return to_lavalink_identifier(query)
 
+    def _session(self, guild_id: int) -> GuildVoiceSession:
+        gid = int(guild_id)
+        session = self._sessions.get(gid)
+        if session is None:
+            queue = self._queues.setdefault(gid, SessionQueue())
+            session = GuildVoiceSession(
+                guild_id=gid,
+                queue=queue,
+                channel_id=self._channel_map.get(gid),
+                protocol=self._protocols.get(gid),
+                current_track=self._current_track.get(gid),
+                position_ms=self._position_ms.get(gid, 0),
+                is_paused=self._paused.get(gid, False),
+                loop_mode=self._loop_mode.get(gid, "off"),
+                idle_since=self._idle_since.get(gid),
+                empty_queue_since=self._empty_queue_since.get(gid),
+                grace_until=self._grace_until.get(gid, 0.0),
+                is_active=gid in self._active_guilds,
+            )
+            self._sessions[gid] = session
+        return session
+
+    def get_session(self, guild_id: int) -> GuildVoiceSession:
+        """Return the cohesive GuildVoiceSession domain model for this guild."""
+        return self._session(guild_id)
+
     def _queue(self, guild_id: int) -> SessionQueue:
         gid = int(guild_id)
         if gid not in self._queues:
             self._queues[gid] = SessionQueue()
-        return self._queues[gid]
+        session = self._session(gid)
+        session.queue = self._queues[gid]
+        return session.queue
 
     def _db_scope(self) -> dict[str, str]:
         return {"child_id": self.child_id}
@@ -232,9 +262,13 @@ class ChildMusicController:
         self._paused[gid] = bool(paused)
 
     def _clear_current_track(self, guild_id: int) -> None:
-        self._current_track.pop(guild_id, None)
-        self._position_ms.pop(guild_id, None)
-        self._paused.pop(guild_id, None)
+        gid = int(guild_id)
+        session = self._sessions.get(gid)
+        if session is not None:
+            session.clear_current_track()
+        self._current_track.pop(gid, None)
+        self._position_ms.pop(gid, None)
+        self._paused.pop(gid, None)
 
     def _sync_state(self, guild_id: int | None = None) -> None:
         if guild_id is not None and guild_id in self._active_guilds:
@@ -251,6 +285,11 @@ class ChildMusicController:
 
     def _drop_runtime_state(self, guild_id: int, *, clear_queue: bool = True, clear_grace: bool = True) -> None:
         gid = int(guild_id)
+        session = self._sessions.get(gid)
+        if session is not None:
+            session.reset_runtime_state(clear_queue=clear_queue, clear_grace=clear_grace)
+            if clear_queue:
+                self._sessions.pop(gid, None)
         self._idle_since.pop(gid, None)
         self._empty_queue_since.pop(gid, None)
         self._loop_mode.pop(gid, None)
