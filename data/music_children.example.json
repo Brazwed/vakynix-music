@@ -5,7 +5,7 @@
     "application_id": "",
     "host": "127.0.0.1",
     "port": 8002,
-    "secret": "REPLACE_WITH_A_UNIQUE_HMAC_SECRET",
+    "secret": "REPLACE_WITH_A_UNIQUE_RANDOM_HMAC_SECRET_OF_32_CHARS_MINIMUM",
     "discord_token_env": "MIKU_DISCORD_TOKEN"
   }
 ]

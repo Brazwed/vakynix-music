@@ -99,8 +99,18 @@ class SharedSecurityTests(unittest.TestCase):
 
     def test_example_and_short_secrets_are_rejected(self) -> None:
         self.assertTrue(is_placeholder_child_secret("REPLACE_WITH_A_UNIQUE_HMAC_SECRET"))
+        self.assertTrue(is_placeholder_child_secret("REPLACE_WITH_A_UNIQUE_RANDOM_HMAC_SECRET_OF_32_CHARS_MINIMUM"))
         self.assertTrue(is_placeholder_child_secret("short-secret"))
         self.assertFalse(is_placeholder_child_secret("x" * 32))
+
+        # Valida que ambos os arquivos de exemplo possuem JSON valido e placeholders reconhecidos
+        for example_file in ["music_children.docker.example.json", "music_children.example.json"]:
+            path = ROOT / "data" / example_file
+            content = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIsInstance(content, list)
+            self.assertGreater(len(content), 0)
+            for item in content:
+                self.assertTrue(is_placeholder_child_secret(item["secret"]))
 
     def test_invalid_child_ports_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
