@@ -2,7 +2,7 @@ name: Python tests
 
 on:
   push:
-    branches: [main, "maintenance/**"]
+    branches: [main, "maintenance/**", "infrastructure/**"]
   pull_request:
   workflow_dispatch:
 
@@ -29,23 +29,3 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Compile application modules
         run: python -m compileall -q mae filhas shared
-      - name: Validate Lavalink Compose configuration
-        working-directory: lavalink
-        env:
-          LAVALINK_PASSWORD: ci-validation-password
-          YT_CIPHER_PASSWORD: ci-validation-cipher
-          POSTGRES_DB: vakynix_music
-          POSTGRES_USER: vakynix_music
-        run: |
-          mkdir -p .secrets
-          touch .env .secrets/postgres_password .secrets/youtube-oauth.yml
-          docker compose --env-file .env config --quiet
-      - name: Build pinned yt-cipher image
-        if: matrix.python-version == '3.12'
-        working-directory: lavalink
-        env:
-          LAVALINK_PASSWORD: ci-validation-password
-          YT_CIPHER_PASSWORD: ci-validation-cipher
-          POSTGRES_DB: vakynix_music
-          POSTGRES_USER: vakynix_music
-        run: docker compose --env-file .env build yt-cipher

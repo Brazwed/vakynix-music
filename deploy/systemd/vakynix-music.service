@@ -1,0 +1,23 @@
+[Unit]
+Description=Vakynix Music Stack (Docker Compose)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+# Ajuste para o diretorio absoluto onde o repositorio foi clonado no servidor
+# Exemplo: /opt/vakynix-music ou /home/usuario/VakynixMusic
+WorkingDirectory=/opt/vakynix-music
+
+# Executa o compose com o perfil 'children' para subir toda a stack
+ExecStart=/usr/bin/docker compose --profile children up -d --remove-orphans
+ExecStop=/usr/bin/docker compose --profile children down
+ExecReload=/usr/bin/docker compose --profile children up -d --remove-orphans
+
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

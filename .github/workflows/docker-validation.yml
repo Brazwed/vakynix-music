@@ -2,7 +2,7 @@ name: Docker configuration validation
 
 on:
   push:
-    branches: [main, "infrastructure/**"]
+    branches: [main, "infrastructure/**", "maintenance/**"]
   pull_request:
   workflow_dispatch:
 
@@ -51,7 +51,5 @@ jobs:
           touch lavalink/.secrets/youtube-oauth.yml
       - name: Validate environment and Compose
         run: sh scripts/validate-config.sh
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -v
-      - name: Compile application modules
-        run: python -m compileall -q mae filhas shared
+      - name: Build pinned yt-cipher image
+        run: docker compose build yt-cipher

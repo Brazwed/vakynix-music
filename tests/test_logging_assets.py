@@ -7,15 +7,30 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LoggingAssetsTests(unittest.TestCase):
-    def test_vps_units_write_to_separate_journal_identifiers(self) -> None:
+    def test_deploy_systemd_unit_manages_compose_stack(self) -> None:
         deploy = ROOT / "deploy" / "systemd"
-        mother = (deploy / "bot-mae-filhas-mae.service").read_text(encoding="utf-8")
-        child = (deploy / "bot-mae-filhas-child@.service").read_text(encoding="utf-8")
+        service = (deploy / "vakynix-music.service").read_text(encoding="utf-8")
 
-        self.assertIn("StandardOutput=journal", mother)
-        self.assertIn("StandardError=journal", mother)
-        self.assertIn("SyslogIdentifier=bot-mae-filhas-mae", mother)
-        self.assertIn("SyslogIdentifier=bot-mae-filhas-child-%i", child)
+        self.assertIn("Requires=docker.service", service)
+        self.assertIn("ExecStart=/usr/bin/docker compose --profile children up -d", service)
+        self.assertIn("ExecStop=/usr/bin/docker compose --profile children down", service)
+        self.assertIn("WantedBy=multi-user.target", service)
+
+        # Assegura que as units legadas fora do Docker não existam mais
+        self.assertFalse((deploy / "bot-mae-filhas-mae.service").exists())
+        self.assertFalse((deploy / "bot-mae-filhas-child@.service").exists())
+
+    def test_deploy_backup_and_restore_scripts(self) -> None:
+        scripts = ROOT / "deploy" / "scripts"
+        backup = (scripts / "backup-db.sh").read_text(encoding="utf-8")
+        restore = (scripts / "restore-db.sh").read_text(encoding="utf-8")
+
+        self.assertIn("set -euo pipefail", backup)
+        self.assertIn("pg_dump", backup)
+        self.assertIn("gzip", backup)
+
+        self.assertIn("set -euo pipefail", restore)
+        self.assertIn("psql", restore)
 
     def test_lavalink_request_logging_is_disabled_by_default(self) -> None:
         config = (ROOT / "lavalink" / "application.yml").read_text(encoding="utf-8")
