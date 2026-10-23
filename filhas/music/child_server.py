@@ -33,9 +33,9 @@ from typing import Any
 
 from aiohttp import web
 
-from kernel.child_config import validate_child_listener
-from kernel.protocol import HMAC_MAX_AGE_SECONDS, verify_hmac
-from music.child_voice import make_default_state
+from shared.kernel.child_config import validate_child_listener
+from shared.kernel.protocol import HMAC_MAX_AGE_SECONDS, verify_hmac
+from filhas.music.child_voice import make_default_state
 
 logger = logging.getLogger("VakynixBot")
 

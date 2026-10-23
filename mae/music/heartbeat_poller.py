@@ -18,14 +18,14 @@ import logging
 import os
 from typing import Iterable
 
-from kernel.database import (
+from shared.kernel.database import (
     clear_dead_music_children_sessions,
     clear_stale_music_sessions,
     cleanup_old_music_queue_rows,
     cleanup_orphaned_music_queue_rows,
     music_health,
 )
-from kernel.child_config import ChildEndpoint, load_children_endpoints
+from shared.kernel.child_config import ChildEndpoint, load_children_endpoints
 
 logger = logging.getLogger("VakynixBot")
 

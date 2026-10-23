@@ -5,7 +5,6 @@ import os
 import sys
 import time
 import unittest
-from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -17,11 +16,7 @@ except ModuleNotFoundError:
     spotify_resolver = None
 else:
     AIOHTTP_AVAILABLE = True
-    resolver_spec = spec_from_file_location("spotify_resolver_test", ROOT / "mae" / "music" / "spotify_resolver.py")
-    assert resolver_spec is not None and resolver_spec.loader is not None
-    spotify_resolver = module_from_spec(resolver_spec)
-    sys.modules[resolver_spec.name] = spotify_resolver
-    resolver_spec.loader.exec_module(spotify_resolver)
+    from mae.music import spotify_resolver
 
 
 class FakeResponse:

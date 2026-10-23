@@ -20,32 +20,31 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for p in (ROOT / "filhas", ROOT / "shared"):
-    if str(p) not in sys.path:
-        sys.path.append(str(p))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import aiohttp
 import nextcord
 from dotenv import load_dotenv
 from nextcord.ext import commands
 
-from kernel.database import (
+from filhas.music.child_server import start_child_server
+from filhas.music.child_voice import ChildMusicController, make_default_state
+from filhas.music.lavalink_client import LavalinkClient
+from shared.kernel.child_config import (
+    get_child_config,
+    is_placeholder_child_secret,
+    validate_child_listener,
+    validate_child_transport,
+)
+from shared.kernel.database import (
     MUSIC_CHILD_ERROR,
     MUSIC_CHILD_OFFLINE,
     close_pool,
     set_music_child_status,
     upsert_music_child_health,
 )
-from kernel.child_config import (
-    get_child_config,
-    is_placeholder_child_secret,
-    validate_child_listener,
-    validate_child_transport,
-)
-from music.child_server import start_child_server
-from music.child_voice import ChildMusicController, make_default_state
-from music.lavalink_client import LavalinkClient
-from utils.logger import _ComponentFilter, _SecretRedactionFilter
+from shared.utils.logger import _ComponentFilter, _SecretRedactionFilter
 
 logger = logging.getLogger("vakynix-child")
 

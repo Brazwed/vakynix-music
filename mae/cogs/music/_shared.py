@@ -4,10 +4,10 @@ import asyncio
 import os
 from typing import Any, TYPE_CHECKING
 
-from music.dispatcher import MusicDispatcher
-from music.rate_limit import SlidingWindowLimiter
-from kernel.database import get_music_session, get_music_session_for_guild
-from utils.interaction import defer, send_text, send_music_embed  # noqa: F401
+from mae.music.dispatcher import MusicDispatcher
+from mae.music.rate_limit import SlidingWindowLimiter
+from shared.kernel.database import get_music_session, get_music_session_for_guild
+from shared.utils.interaction import defer, send_text, send_music_embed  # noqa: F401
 
 if TYPE_CHECKING:
     import nextcord

@@ -1,7 +1,7 @@
 import nextcord
 from nextcord.ext import commands
 
-from cogs.music._shared import (
+from mae.cogs.music._shared import (
     defer,
     dispatcher_for,
     friendly_music_error,
@@ -15,7 +15,7 @@ from cogs.music._shared import (
     send_text,
     voice_channel_id,
 )
-from cogs.music.embeds import (
+from mae.cogs.music.embeds import (
     error_embed,
     nothing_playing_embed,
     now_playing_embed,
@@ -23,7 +23,7 @@ from cogs.music.embeds import (
     removed_embed,
     stopqueue_embed,
 )
-from music.dispatcher import MusicDispatchError
+from mae.music.dispatcher import MusicDispatchError
 
 
 MAX_QUEUE_DISPLAY_ITEMS = 10

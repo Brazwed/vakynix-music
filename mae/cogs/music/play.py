@@ -1,7 +1,7 @@
 import nextcord
 from nextcord.ext import commands
 
-from cogs.music._shared import (
+from mae.cogs.music._shared import (
     allowed_by_rate_limit,
     defer,
     dispatcher_for,
@@ -13,9 +13,9 @@ from cogs.music._shared import (
     send_text,
     voice_channel_id,
 )
-from kernel.spotify_urls import is_spotify_playlist_url, is_spotify_url, is_valid_spotify_play_url
-from cogs.music.embeds import added_to_queue_embed, error_embed, playing_now_embed, playlist_now_embed, playlist_pending_embed, playlist_queued_embed
-from music.dispatcher import MusicDispatchError
+from shared.kernel.spotify_urls import is_spotify_playlist_url, is_spotify_url, is_valid_spotify_play_url
+from mae.cogs.music.embeds import added_to_queue_embed, error_embed, playing_now_embed, playlist_now_embed, playlist_pending_embed, playlist_queued_embed
+from mae.music.dispatcher import MusicDispatchError
 
 _SPOTIFY_INVALID_MSG = (
     "URL do Spotify invalida. Use um link de faixa ou album "

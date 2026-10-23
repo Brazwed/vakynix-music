@@ -8,22 +8,16 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED = ROOT / "shared"
-MAE = ROOT / "mae"
-if str(SHARED) not in sys.path:
-    sys.path.insert(0, str(SHARED))
-if str(MAE) not in sys.path:
-    sys.path.insert(0, str(MAE))
 
-from kernel.child_config import (
+from shared.kernel.child_config import (
     is_placeholder_child_secret,
     load_children_from_json,
     validate_child_listener,
     validate_child_transport,
 )
-from kernel.protocol import Cmd, PlayCmd, PlaylistAddCmd, sign_cmd, sign_payload, verify_hmac
-from music.rate_limit import SlidingWindowLimiter
-from kernel.spotify_urls import is_spotify_playlist_url
+from shared.kernel.protocol import Cmd, PlayCmd, PlaylistAddCmd, sign_cmd, sign_payload, verify_hmac
+from mae.music.rate_limit import SlidingWindowLimiter
+from shared.kernel.spotify_urls import is_spotify_playlist_url
 
 schema_spec = spec_from_file_location(
     "music_schema",
