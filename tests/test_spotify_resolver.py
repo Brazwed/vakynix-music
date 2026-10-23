@@ -129,7 +129,7 @@ class SpotifyResolverTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("new-token", token)
         self.assertEqual(2, session.calls)
         self.assertEqual(
-            aiohttp.encode_basic_auth("client", "secret"),
+            aiohttp.BasicAuth("client", "secret").encode(),
             session.last_post_kwargs["headers"]["Authorization"],
         )
         self.assertNotIn("auth", session.last_post_kwargs)

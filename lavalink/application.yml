@@ -35,8 +35,8 @@ lavalink:
     soundcloudSearchEnabled: true
     gc-warnings: true
   plugins:
-    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
-      repository: "https://maven.lavalink.dev/releases"
+    - dependency: "dev.lavalink.youtube:youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177"
+      repository: "https://maven.lavalink.dev/snapshots"
 
 plugins:
   youtube:
@@ -45,11 +45,13 @@ plugins:
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
     clients:
+      - IOS
       - TV
       - MUSIC
       - ANDROID_VR
+      - WEB
+      - WEBEMBEDDED
       - TVHTML5_SIMPLY
-      - MWEB
     # OAuth refresh tokens stay out of versioned configuration. Add one locally
     # only when needed; the YouTube plugin does not support env interpolation.
     oauth:

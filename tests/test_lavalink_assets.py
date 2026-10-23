@@ -28,7 +28,10 @@ class LavalinkAssetsTests(unittest.TestCase):
         self.assertIn("youtube-oauth.yml", compose)
         self.assertIn("127.0.0.1:2333:2333", compose)
         self.assertIn("127.0.0.1:8001:8001", compose)
-        self.assertIn("youtube-plugin:1.18.2", config)
+        self.assertTrue(
+            "youtube-plugin:1.18.2" in config
+            or "youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177" in config
+        )
         self.assertIn("TVHTML5_SIMPLY", config)
         self.assertIn("bufferDurationMs: 1200", config)
         self.assertIn('url: "http://yt-cipher:8001"', config)

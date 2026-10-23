@@ -7,6 +7,10 @@ from unittest.mock import patch
 # Restore discovery's path after import so shared/music modules resolve correctly
 # in the rest of the test suite.
 _original_path = list(sys.path)
+from unittest.mock import MagicMock
+for _mod in ["nextcord", "nextcord.ext", "nextcord.ext.commands", "dotenv", "asyncpg"]:
+    if _mod not in sys.modules:
+        sys.modules[_mod] = MagicMock()
 from filhas.main import _lavalink_loop
 sys.path[:] = _original_path
 for _module_name in list(sys.modules):
