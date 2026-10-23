@@ -1,0 +1,120 @@
+name: vakynix-music
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vakynix_music}
+      POSTGRES_USER: ${POSTGRES_USER:-vakynix_music}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
+
+  yt-cipher:
+    image: deploy-yt-cipher:1e1fd8e
+    build:
+      context: https://github.com/kikkia/yt-cipher.git#1e1fd8e2f34ca90cf23545be72e46307bd3d3d2a
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      API_TOKEN: ${YT_CIPHER_PASSWORD:?Set YT_CIPHER_PASSWORD in .env}
+      OVERRIDE_PLAYER_VARIANT: "IAS"
+      PORT: "8001"
+    networks: [audio]
+    mem_limit: ${YT_CIPHER_MEM_LIMIT:-1g}
+
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2-alpine
+    restart: unless-stopped
+    environment:
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:?Set LAVALINK_PASSWORD in .env}
+      YT_CIPHER_PASSWORD: ${YT_CIPHER_PASSWORD:?Set YT_CIPHER_PASSWORD in .env}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/opt/Lavalink/youtube-oauth.yml
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - ./lavalink/.secrets/youtube-oauth.yml:/opt/Lavalink/youtube-oauth.yml:ro
+      - lavalink-logs:/opt/Lavalink/logs
+      - lavalink-plugins:/opt/Lavalink/plugins
+    depends_on:
+      yt-cipher:
+        condition: service_started
+    networks: [audio]
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider --header \"Authorization: $$LAVALINK_PASSWORD\" http://localhost:2333/v4/info"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    mem_limit: ${LAVALINK_MEM_LIMIT:-3g}
+
+  mother:
+    build: .
+    image: vakynix-music:local
+    restart: unless-stopped
+    command: ["python", "mae/main.py"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vakynix_music}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vakynix_music}
+      FILHO_LAVALINK_HOST: lavalink
+      FILHO_LAVALINK_PORT: "2333"
+      FILHO_LAVALINK_PASSWORD: ${LAVALINK_PASSWORD}
+      ALLOW_INSECURE_CHILD_HTTP: "1"
+      MUSIC_CHILDREN_CONFIG_PATH: /run/secrets/music_children_config
+    secrets:
+      - music_children_config
+    depends_on:
+      postgres:
+        condition: service_healthy
+      lavalink:
+        condition: service_healthy
+    networks: [backend, audio]
+    mem_limit: ${MOTHER_MEM_LIMIT:-512m}
+
+  child-miku:
+    image: vakynix-music:local
+    restart: unless-stopped
+    command: ["python", "filhas/main.py", "miku"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vakynix_music}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vakynix_music}
+      FILHO_LAVALINK_HOST: lavalink
+      FILHO_LAVALINK_PORT: "2333"
+      FILHO_LAVALINK_PASSWORD: ${LAVALINK_PASSWORD}
+      FILHO_HOST: 0.0.0.0
+      FILHO_PORT: "8002"
+      ALLOW_NON_LOOPBACK_CHILD_LISTENER: "1"
+      ALLOW_INSECURE_CHILD_HTTP: "1"
+      FILHO_LAVALINK_ALLOW_PLAINTEXT: "1"
+      MUSIC_CHILDREN_CONFIG_PATH: /run/secrets/music_children_config
+    secrets:
+      - music_children_config
+    depends_on:
+      postgres:
+        condition: service_healthy
+      lavalink:
+        condition: service_healthy
+    networks: [backend, audio]
+    mem_limit: ${CHILD_MEM_LIMIT:-512m}
+    profiles: ["children"]
+
+networks:
+  backend:
+  audio:
+
+volumes:
+  postgres-data:
+  lavalink-logs:
+  lavalink-plugins:
+
+secrets:
+  music_children_config:
+    file: ./data/music_children.json
