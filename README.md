@@ -96,12 +96,12 @@ O Compose inicial fornece **child-miku** como exemplo. Antes de declarar outras 
 - **data/music_children.example.json**: exemplo de configuração para execução fora do Compose.
 - **data/music_children.docker.example.json**: exemplo de endpoints usando DNS interno do Compose.
 - **lavalink/**: configuração do Lavalink e runtime de áudio.
-- **deploy/**: exemplos de logging e systemd para operação fora do Docker.
+- **deploy/**: guias e utilitários de produção para VPS (systemd para Docker Compose, scripts de backup do PostgreSQL e rotação de logs).
 - **tests/**: testes unitários e verificações de regressão.
 
-## Execução fora do Docker
+## Operação em Produção e VPS
 
-A execução Python direta ainda é possível, mas requer **Python 3.12 ou superior** (Nextcord 3.2.x requer Python 3.12+), configuração manual do ambiente, banco, runtime Lavalink e cada worker filho. Consulte [lavalink/README.md](./lavalink/README.md) e os exemplos em **deploy/**. Para uma instalação nova, prefira o fluxo Docker acima.
+Para implantar o projeto em uma VPS ou servidor dedicado com inicialização automática no boot via systemd, rotinas automatizadas de backup e gerenciamento de logs, consulte o [guia de deploy em produção](./deploy/README.md).
 
 ## Spotify e YouTube
 
