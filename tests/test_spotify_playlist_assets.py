@@ -10,8 +10,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 ROOT = Path(__file__).resolve().parents[1]
-FILHAS = ROOT / "filhas"
-SHARED = ROOT / "shared"
 
 
 @dataclass(frozen=True)
@@ -43,22 +41,18 @@ class FakeLavalink:
 
 def _load_controller_module():
     """Load the controller with lightweight Discord/database stand-ins."""
-    for name in tuple(sys.modules):
-        if name == "music" or name.startswith("music."):
-            sys.modules.pop(name)
-
     nextcord = types.ModuleType("nextcord")
     nextcord.VoiceProtocol = type("VoiceProtocol", (), {})
     nextcord.errors = types.SimpleNamespace(ClientException=RuntimeError)
     sys.modules["nextcord"] = nextcord
 
-    lavalink_client = types.ModuleType("music.lavalink_client")
+    lavalink_client = types.ModuleType("filhas.music.lavalink_client")
     lavalink_client.LavalinkClient = object
     lavalink_client.LavalinkError = type("LavalinkError", (RuntimeError,), {})
     lavalink_client.LavalinkTrack = FakeLavalinkTrack
-    sys.modules["music.lavalink_client"] = lavalink_client
+    sys.modules["filhas.music.lavalink_client"] = lavalink_client
 
-    database = types.ModuleType("kernel.database")
+    database = types.ModuleType("shared.kernel.database")
     database.MUSIC_CHILD_IDLE = "idle"
     database.MUSIC_CHILD_PLAYING = "playing"
     database.MUSIC_CHILD_RESERVED = "reserved"
@@ -79,17 +73,15 @@ def _load_controller_module():
         "update_music_tracks_batch",
     ):
         setattr(database, name, noop)
-    sys.modules["kernel.database"] = database
+    sys.modules["shared.kernel.database"] = database
 
-    sys.path.insert(0, str(SHARED))
-    sys.path.insert(0, str(FILHAS))
-    return importlib.import_module("music.child_voice")
+    return importlib.import_module("filhas.music.child_voice")
 
 
 CHILD_VOICE = _load_controller_module()
 ChildMusicController = CHILD_VOICE.ChildMusicController
 ChildMusicError = CHILD_VOICE.ChildMusicError
-QueuedTrack = importlib.import_module("music.queue_model").QueuedTrack
+QueuedTrack = importlib.import_module("filhas.music.queue_model").QueuedTrack
 
 
 class SpotifyPlaylistControllerTests(unittest.IsolatedAsyncioTestCase):

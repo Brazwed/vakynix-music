@@ -20,20 +20,20 @@ from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
-from kernel.spotify_urls import is_spotify_url, is_valid_spotify_play_url
-from music.spotify_resolver import resolve_spotify_async, SpotifyResolveError, spotify_error_message
+from shared.kernel.spotify_urls import is_spotify_url, is_valid_spotify_play_url
+from mae.music.spotify_resolver import resolve_spotify_async, SpotifyResolveError, spotify_error_message
 
-from kernel.database import (
+from shared.kernel.database import (
     bind_music_session,
     clear_music_queue,
     clear_music_session,
     get_music_session_for_guild,
     pick_free_music_child,
 )
-from kernel.database.music_health import get_health as get_child_health
-from kernel.database.music_health import _ALIVE_STATUSES
-from kernel.child_config import ChildEndpoint, child_endpoint_base_url, load_children_endpoints
-from kernel.protocol import (
+from shared.kernel.database.music_health import get_health as get_child_health
+from shared.kernel.database.music_health import _ALIVE_STATUSES
+from shared.kernel.child_config import ChildEndpoint, child_endpoint_base_url, load_children_endpoints
+from shared.kernel.protocol import (
     Cmd,
     LeaveCmd,
     LoopCmd,

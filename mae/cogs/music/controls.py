@@ -3,9 +3,9 @@ import time
 import nextcord
 from nextcord.ext import commands
 
-from cogs.music._shared import defer, dispatcher_for, friendly_music_error, interaction_ids, publish_music_state_changed, send_music_embed, send_text, voice_channel_id
-from cogs.music.embeds import error_embed, leave_embed, loop_embed, pause_embed, reconnect_embed, resume_embed, skip_embed, stop_embed
-from music.dispatcher import MusicDispatchError
+from mae.cogs.music._shared import defer, dispatcher_for, friendly_music_error, interaction_ids, publish_music_state_changed, send_music_embed, send_text, voice_channel_id
+from mae.cogs.music.embeds import error_embed, leave_embed, loop_embed, pause_embed, reconnect_embed, resume_embed, skip_embed, stop_embed
+from mae.music.dispatcher import MusicDispatchError
 
 
 class MusicControls(commands.Cog):

@@ -25,8 +25,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from kernel.spotify_urls import is_spotify_url, is_valid_spotify_play_url
-from music.lavalink_client import LavalinkTrack
+from shared.kernel.spotify_urls import is_spotify_url, is_valid_spotify_play_url
+from filhas.music.lavalink_client import LavalinkTrack
 
 logger = logging.getLogger("VakynixBot")
 

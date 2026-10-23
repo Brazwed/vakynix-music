@@ -8,27 +8,26 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for path in (ROOT / "mae", ROOT / "shared"):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import aiohttp
 import nextcord
 from dotenv import load_dotenv
 from nextcord.ext import commands
 
-from kernel.database import close_pool, get_pool, init_schema
-from music.heartbeat_poller import start_poller_from_env
-from utils.logger import setup_logger
+from mae.music.heartbeat_poller import start_poller_from_env
+from shared.kernel.database import close_pool, get_pool, init_schema
+from shared.utils.logger import setup_logger
 
 load_dotenv(ROOT / ".env")
 
 logger = setup_logger()
 BOT_MODE = os.getenv("BOT_MODE", "prod")
 MUSIC_EXTENSIONS = (
-    "cogs.music.play",
-    "cogs.music.controls",
-    "cogs.music.queue",
+    "mae.cogs.music.play",
+    "mae.cogs.music.controls",
+    "mae.cogs.music.queue",
 )
 
 

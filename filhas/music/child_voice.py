@@ -29,7 +29,7 @@ from typing import Any
 
 import nextcord
 
-from kernel.database import (
+from shared.kernel.database import (
     MUSIC_CHILD_IDLE,
     MUSIC_CHILD_PLAYING,
     MUSIC_CHILD_RESERVED,
@@ -44,8 +44,8 @@ from kernel.database import (
     update_music_track,
     update_music_tracks_batch,
 )
-from music.lavalink_client import LavalinkClient, LavalinkError, LavalinkTrack
-from music.queue_model import QueuedTrack, SessionQueue, detect_source_type
+from filhas.music.lavalink_client import LavalinkClient, LavalinkError, LavalinkTrack
+from filhas.music.queue_model import QueuedTrack, SessionQueue, detect_source_type
 
 logger = logging.getLogger("VakynixBot")
 
