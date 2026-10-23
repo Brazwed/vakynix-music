@@ -15,7 +15,8 @@ cp .env.example .env
 cp data/music_children.docker.example.json data/music_children.json
 mkdir -p lavalink/.secrets
 touch lavalink/.secrets/youtube-oauth.yml
-chmod 600 .env lavalink/.secrets/youtube-oauth.yml
+chmod 600 .env
+chmod 644 lavalink/.secrets/youtube-oauth.yml
 ~~~
 
 ### 2. Configurar os valores obrigatórios
@@ -80,24 +81,37 @@ Cada filha precisa de um token Discord, um ID exclusivo, um segredo HMAC exclusi
 
 O Compose inicial fornece **child-miku** como exemplo. Antes de declarar outras filhas, copie o serviço no **compose.yaml** alterando nome, argumento, porta e variável de token. Cada serviço filho deve permanecer apenas nas redes internas; não publique a porta HTTP da filha no host.
 
-## Configuração e segurança
+## Topologia de Configuração e Operação
 
-- **.env** contém tokens e credenciais locais e é ignorado pelo Git.
-- **data/music_children.json** contém segredos HMAC e também é ignorado pelo Git.
-- **lavalink/.secrets/** contém configurações/segredos locais, incluindo OAuth opcional.
-- **ALLOW_INSECURE_CHILD_HTTP** e **ALLOW_NON_LOOPBACK_CHILD_LISTENER** são habilitados apenas nos containers da topologia Compose padrão, para permitir tráfego HTTP entre serviços na rede Docker interna. Não publique portas dos workers nem reutilize esses valores em uma rede não confiável.
-- Não inclua segredos em imagens, commits, issues ou logs compartilhados.
+A configuração e operação do VakynixMusic estão organizadas em camadas com responsabilidades bem definidas:
+
+| Camada | Caminho | Finalidade |
+| :--- | :--- | :--- |
+| **Ambiente Global** | `.env` (a partir de `.env.example`) | Tokens do Discord, senhas mestras (Postgres, Lavalink, yt-cipher) e limites de CPU/memória. |
+| **Topologia de Filhas** | `data/music_children.json` (a partir de `data/music_children.docker.example.json`) | Lista de workers filhos (ID, hostname interno, porta HTTP, segredo HMAC e variável de token). |
+| **Runtime de Áudio** | `lavalink/application.yml` e `lavalink/.secrets/` | Configurações do servidor Spring Boot, fontes habilitadas, plugin YouTube e OAuth opcional. |
+| **Orquestração** | `compose.yaml` e `Dockerfile` | Definição da stack completa de containers, redes privadas (`backend`, `audio`) e volumes persistentes. |
+| **Validação (Dev/CI)** | `scripts/validate-config.sh` | Validação rápida de sintaxe, correspondência de senhas e integridade do Compose antes do início. |
+| **Operação VPS** | `deploy/` | Recursos para produção: serviço systemd (`vakynix-music.service`), backup/restauração de banco e logs. |
+
+## Segurança de Segredos
+
+- **.env**: contém tokens e senhas locais; arquivo estritamente ignorado pelo Git (`chmod 600`).
+- **data/music_children.json**: contém os segredos HMAC das filhas; ignorado pelo Git.
+- **lavalink/.secrets/**: contém arquivos de segredos do Lavalink (como `youtube-oauth.yml`), com permissão de leitura para o container UID 322 (`chmod 644`).
+- **ALLOW_INSECURE_CHILD_HTTP** e **ALLOW_NON_LOOPBACK_CHILD_LISTENER**: habilitados apenas nos containers da rede Docker interna. Nunca exponha portas de workers ou do banco para redes públicas.
+- Nunca versione senhas, tokens reais ou backups de banco no Git.
 
 ## Estrutura do projeto
 
-- **mae/**: bot Discord que registra e encaminha comandos de música.
-- **filhas/**: worker universal de música; uma instância por bot filho.
-- **shared/**: protocolo HMAC, configuração, PostgreSQL e utilitários compartilhados.
-- **data/music_children.example.json**: exemplo de configuração para execução fora do Compose.
-- **data/music_children.docker.example.json**: exemplo de endpoints usando DNS interno do Compose.
-- **lavalink/**: configuração do Lavalink e runtime de áudio.
-- **deploy/**: guias e utilitários de produção para VPS (systemd para Docker Compose, scripts de backup do PostgreSQL e rotação de logs).
-- **tests/**: testes unitários e verificações de regressão.
+- **mae/**: bot Discord principal que recebe e despacha comandos slash de música.
+- **filhas/**: worker universal de áudio; uma instância por bot filho conectado à voz.
+- **shared/**: protocolo HMAC, regras de negócio, acesso ao banco PostgreSQL e utilitários.
+- **data/**: arquivos de configuração e exemplos de topologia das filhas.
+- **lavalink/**: configuração do servidor de áudio Lavalink e instruções do runtime.
+- **deploy/**: guias e utilitários para deploy em produção em VPS Linux.
+- **scripts/**: utilitários de validação e pré-voo para ambiente local e CI.
+- **tests/**: suíte de testes unitários e de integração estática.
 
 ## Operação em Produção e VPS
 
