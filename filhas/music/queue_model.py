@@ -61,7 +61,7 @@ def detect_source_type(
     if url:
         if "list=rd" in url or "start_radio=1" in url:
             return "radio"
-        if "list=pl" in url or "list=OL" in url or "list=FL" in url:
+        if "list=pl" in url or "list=ol" in url or "list=fl" in url:
             return "playlist"
     if query and not query.startswith("http") and not query.startswith("spotify"):
         return "search"
@@ -93,7 +93,7 @@ class QueuedTrack:
         meta = self.track_meta or {}
         dur = meta.get("length") if meta.get("length") is not None else meta.get("duration")
         is_stream = self.source_type == "live" or (isinstance(dur, (int, float)) and dur <= 0)
-        title = meta.get("title") or meta.get("title")
+        title = meta.get("title")
         if not title:
             url = self.track_url or ""
             if url.startswith("http"):
@@ -102,7 +102,7 @@ class QueuedTrack:
                     parsed = urlparse(url)
                     host = parsed.hostname or ""
                     host = host.replace("www.", "", 1) if host.startswith("www.") else host
-                    title = f"{host}{parsed.pathname}" if host else url
+                    title = f"{host}{parsed.path}" if host else url
                 except Exception:
                     title = url
             else:
